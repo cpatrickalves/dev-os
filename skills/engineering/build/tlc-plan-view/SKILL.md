@@ -1,13 +1,13 @@
 ---
 name: tlc-plan-view
-description: 'Turns a plan.md written by tlc-plan into one review page (a Claude artifact, or a local HTML file when artifacts are unavailable) that keeps every criterion, door and assumption literal and puts a plain-language explanation box, cross-links, diagrams and the pending decisions around them, plus a "copy feedback" button. Use when the user says "tlc-plan-view", "show me the plan", "make the plan easier to read", "explain this plan.md", "I do not understand this plan", "página de revisão do plano", "mostre o plano", "me ajude a revisar o plano" or points at a .specs/features/<feature>/plan.md to review. Do NOT use to write or change a plan (that is tlc-plan), to implement one (tlc-implement), for plans in other formats (use html-plan), or for an interactive grilling session (grill-with-ui).'
+description: 'Turns a plan.md written by tlc-spec-lean or tlc-plan into one review page (a Claude artifact, or a local HTML file when artifacts are unavailable) that keeps every criterion, door and assumption literal and puts a plain-language explanation box, cross-links, diagrams and the pending decisions around them, plus a "copy feedback" button. Use when the user says "tlc-plan-view", "show me the plan", "make the plan easier to read", "explain this plan.md", "I do not understand this plan", "página de revisão do plano", "mostre o plano", "me ajude a revisar o plano" or points at a .specs/features/<feature>/plan.md to review. Do NOT use to write or change a plan (that is tlc-spec-lean or tlc-plan), to implement one (tlc-spec-lean or tlc-implement), for plans in other formats (use html-plan), or for an interactive grilling session (grill-with-ui).'
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # TLC Plan View
 
-A `plan.md` from **tlc-plan** is written for a builder: dense, literal, full of references to code
+A `plan.md` from **tlc-spec-lean** or **tlc-plan** is written for a builder: dense, literal, full of references to code
 and to other sections. The human who approves it often stalls on a criterion they cannot parse.
 This skill builds a page for that human. The plan stays the only source of truth: the page shows
 its literals untouched and explains them beside it, so the reviewer approves the text that will
@@ -25,14 +25,14 @@ be built, not a paraphrase of it.
    makes the plan easier to understand. The skeleton fixes only the frame and the visual identity.
 4. **No network but Mermaid.** The page is one self-contained file. The build blocks any other
    resource URL. Links (`<a href>`) are fine.
-5. **Read-only.** Never edit `plan.md`. Feedback goes back to the chat; **tlc-plan** applies it.
+5. **Read-only.** Never edit `plan.md`. Feedback goes back to the chat; the skill that wrote the plan applies it.
 
 ## Workflow
 
 1. **Find the plan.** Use the path the user gave. Otherwise look for `.specs/features/*/plan.md`;
    with more than one, ask which. Read the whole plan.
 2. **Check the format.** It needs `## Problem`, `## Criteria` and `## Landing`. If any is
-   missing, tell the user this skill reads only tlc-plan plans, and stop.
+   missing, tell the user this skill reads only plans in the tlc-spec-lean and tlc-plan format, and stop.
 3. **Gather vocabulary.** Read the project's `GLOSSARY.md` (or `CONTEXT.md`, or what
    `GLOSSARY-MAP.md` points to). Copy the definitions of the terms the plan uses, literally. Terms
    with no glossary entry get a definition from the plan's own usage, marked inferred. Read code

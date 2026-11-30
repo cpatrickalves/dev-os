@@ -6,7 +6,7 @@ plan's language), and what the explanation boxes in that section owe the reader.
 | Section | Purpose line (pt) | Purpose line (en) |
 | --- | --- | --- |
 | Problem | O que está errado hoje, quem é afetado e quanto custa. A última frase diz o que muda para o usuário quando a entrega sair. | What is wrong today, who pays for it and what it costs. The last sentence says what changes for a user when this ships. |
-| Criteria | O que o sistema precisa fazer, em critérios testáveis. Cada critério vira um teste na tlc-implement. | What the system must do, as testable criteria. Each one becomes a check in tlc-implement. |
+| Criteria | O que o sistema precisa fazer, em critérios testáveis. Cada critério vira um teste quando o plano é construído. | What the system must do, as testable criteria. Each one becomes a test when the plan is built. |
 | Shape | O caminho que a mudança percorre no código e o que ela altera no que já existe. | The path the change takes through the code and what it changes in what already exists. |
 | Changes underneath | O que já existe e muda de comportamento: termos do domínio, dados gravados e quem lê esses dados. | What already exists and changes: domain terms, stored data and who reads that data. |
 | Surface | As interfaces externas que mudam: rotas, entradas, saídas e quem pode chamar. | The external interfaces that change: routes, inputs, outputs and who may call them. |

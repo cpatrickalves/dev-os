@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tlc-spec-lean` (`skills/engineering/build/`, global): third-party copy of
+  the Tech Leads Club skill at 3.2.0, unchanged. It is the skill upstream
+  keeps working on; `tlc-plan` and `tlc-implement` stay for the features
+  already planned with them.
+
+- `tlc-spec-lean-workflow` (`workflows/`, 1.0.0): takes a plan approved in
+  `tlc-spec-lean` to a reviewed PR. Build slice by slice, one review by a
+  fresh agent with the skill's fixed prompt, one fix pass, PR,
+  `code-review-flow`, PR fixes, docs audit, and a gate that runs the
+  repository's own test, build and lint commands at the final `HEAD`. It
+  has no Verifier rounds, no screens rounds and no `check_proofs.py`: the
+  skill dropped `checks.md` and the proofs. Every run that opened a PR ends
+  with one comment on it: the gate result, what was fixed, what was not and
+  why, and each decision left for the user.
+
 - `tlc-plan` and `tlc-implement` (`skills/engineering/build/`, global):
   third-party copies of the Tech Leads Club skills, so Dev-OS can change them
   and still take upstream versions with `sync-third-party-skills.sh`. They
@@ -125,6 +140,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tlc-plan-view` 1.2.2 names `tlc-spec-lean` beside `tlc-plan` as the
+  skill whose `plan.md` it reads; the two write the same sections, and the
+  build script is unchanged.
+- `import-skills.sh` installs `tlc-spec-lean` globally, like the other tlc
+  skills.
 - `tlc-dev-flow` 2.3.0 returns `incomplete`, the stages that gave no result.
   When there is one, the first pending item says to resume the run with
   `resumeFromRunId`, and the manual items of those stages stay as the way out
