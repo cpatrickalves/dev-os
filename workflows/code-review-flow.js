@@ -1,6 +1,6 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '1.1.0',
+  version: '1.2.0',
   description: 'Code review com 4 revisores (thermos + matt-code-review + /code-review + the-judge, todos Opus) de um PR, com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
@@ -323,7 +323,7 @@ const reviews = (
     REVIEWERS.map((r) => () =>
       agent(
         reviewPrompt(r),
-        { label: `review:${r.key}`, phase: 'Code Review', model: 'opus', schema: REPORT_SCHEMA },
+        { label: `review:${r.key}`, phase: 'Code Review', model: 'opus', effort: 'high', schema: REPORT_SCHEMA },
       ),
     ),
   )
@@ -375,7 +375,7 @@ const consolidated = await agent(
     '(4) seção "Achados únicos" agrupada por revisor. ' +
     'Não julgue a procedência dos achados: as seções "Julgamento" e "Eficácia por revisor" serão acrescentadas ao final desse arquivo pelo workflow após a etapa Final Review. ' +
     'Como resultado, retorne os paths dos dois arquivos e a lista de achados (id, título e revisores) com os mesmos IDs do relatório consolidado.',
-  { label: 'consolidate', phase: 'Code Review', model: 'sonnet', schema: CONSOLIDATED_SCHEMA },
+  { label: 'consolidate', phase: 'Code Review', model: 'sonnet', effort: 'medium', schema: CONSOLIDATED_SCHEMA },
 )
 if (!consolidated?.report_path) throw new Error('A consolidação não retornou o path do relatório.')
 log(`Relatório consolidado: ${consolidated.report_path} | avaliação dos revisores: ${consolidated.evaluation_path} (${consolidated.findings.length} achados)`)
@@ -423,7 +423,19 @@ const USER_QUESTIONS_SCHEMA = {
   },
 }
 
-const finalReview = await agent(
+// agent() aguardado direto lança quando o agente trava em todas as tentativas ou a saída não valida
+// no schema; só parada manual e erro de API devolvem null. Na Final Review e na Review Eval um
+// throw jogaria fora os relatórios já produzidos, então as duas trocam o throw por null.
+const softAgent = async (prompt, opts) => {
+  try {
+    return await agent(prompt, opts)
+  } catch (err) {
+    log(`⚠️ ${opts.label}: ${err?.message ?? err}`)
+    return null
+  }
+}
+
+const finalReview = await softAgent(
   `Você executa a etapa "Final Review" do workflow ${workflowName}, que o usuário pediu para ` +
     `rodar sobre o PR ${prRef}. ${REVIEWERS.length} revisores independentes produziram o relatório consolidado ` +
     `em ${consolidated.report_path}. ` +
@@ -466,12 +478,12 @@ const finalReview = await agent(
     'Quando um achado depende de uma decisão que só o usuário pode tomar (o critério não define o caso, uma decisão do plano a rever, uma escolha de produto), ' +
     'retorne-o também em "user_questions": o que decidir em uma linha, um caso concreto com valores de entrada e o resultado de cada opção, ' +
     'e a opção que você escolheria com o motivo. Quem lê a pergunta não viu o código nem o relatório: sem o caso concreto ela não tem como ser respondida. ' +
-    'Sem pergunta para o usuário, retorne "user_questions" vazio. ' +
-    'ultrathink.',
+    'Sem pergunta para o usuário, retorne "user_questions" vazio.',
   {
     label: 'final-review',
     phase: 'Final Review',
     model: 'opus',
+    effort: 'high',
     schema: {
       type: 'object',
       properties: {
@@ -564,7 +576,7 @@ if (evaluation.missing.length) log(`⚠️ Achados sem veredito: ${evaluation.mi
 
 // A cópia do head sai aqui, quando nenhum agente precisa mais dela. Se o workflow parar
 // antes, o Setup da próxima rodada a recria do zero.
-const evalReport = await agent(
+const evalReport = await softAgent(
   `Acrescente ao FINAL do arquivo ${consolidated.evaluation_path} o conteúdo markdown abaixo, exatamente como está ` +
     '(sem reformatar, resumir ou alterar o restante do arquivo). ' +
     `Depois remova a cópia do head com \`git worktree remove --force "${pr.head_tree}"; git worktree prune\`. ` +

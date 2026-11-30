@@ -1,18 +1,18 @@
 export const meta = {
   name: 'tlc-dev-flow',
-  version: '2.0.0',
-  description: 'Fluxo de desenvolvimento a partir de um plano aprovado da tlc-plan: tlc-implement → Verifier independente → PR → code review com o plano → correções pela tlc-implement → Verifier dos checks novos → auditoria de docs → gate final → logbook',
+  version: '2.1.0',
+  description: 'Fluxo de desenvolvimento a partir de um plano aprovado da tlc-plan: tlc-implement → Verifier independente → PR → code review com o plano → correções pela tlc-implement → auditoria de docs → Verifier dos checks novos e round 2 das telas → gate final → logbook',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado pela tlc-plan (linha **Approved**) para executar de ponta a ponta. Sem plano tlc, use dev-flow. Uso: Workflow({name: "tlc-dev-flow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?}',
   phases: [
     { title: 'Implement', detail: 'para se a árvore tiver mudança fora de .specs/; tlc-implement sobre o plano aprovado: checks, build e check_proofs.py verde; só commits locais', model: 'opus' },
     { title: 'Verify', detail: 'Verifier (verify.md) e, quando um critério cita uma captura, o sub-agente de telas (verify-screens.md), como agentes novos do workflow', model: 'opus' },
     { title: 'Verify Fixes', detail: 'a tlc-implement fecha os achados com o commit em Closed; um Verifier novo julga o check acrescentado e rejulga o check reprovado que foi corrigido; round 2 das telas quando o código mudou', model: 'opus' },
-    { title: 'PR', detail: 'confere o gate com validate_verification.py, faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; com o gate vermelho, a tlc-implement repara uma vez e o fluxo só para se o gate continuar vermelho (PR em draft)', model: 'sonnet' },
+    { title: 'PR', detail: 'roda check_proofs.py de novo quando as telas foram julgadas, confere o gate com validate_verification.py, faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; com o gate vermelho, a tlc-implement repara uma vez e o reparo verde tira o PR do draft, e o fluxo só para se o gate continuar vermelho (PR em draft)', model: 'sonnet' },
     { title: 'Code Review', detail: 'roda o code-review-flow sobre o PR, com o plano e a issue' },
     { title: 'PR Fixes', detail: 'a tlc-implement retoma a feature e aplica os achados procedentes do relatório final', model: 'opus' },
-    { title: 'Re-verify', detail: 'um Verifier novo julga só os checks que a PR Fixes acrescentou; a tlc-implement fecha o que ele achar', model: 'opus' },
     { title: 'Docs Audit', detail: 'auditoria de documentação da branch com a skill docs-generator', model: 'opus' },
+    { title: 'Re-verify', detail: 'um Verifier novo julga só os checks que a PR Fixes acrescentou, e as telas ganham o round 2 quando a PR Fixes ou a Docs Audit commitaram fora de .specs/; a tlc-implement fecha o que eles acharem', model: 'opus' },
     { title: 'Gate', detail: 'check_proofs.py (em segundo plano, até 20 minutos) e validate_verification.py no HEAD final, resultado comentado no PR; com o gate vermelho, a tlc-implement repara uma vez e o gate roda de novo', model: 'sonnet' },
     { title: 'Logbook', detail: 'sempre, em qualquer saída do fluxo: grava o relatório do run em .claude/runs/ e registra o run com a skill logbook', model: 'sonnet' },
   ],
@@ -38,9 +38,28 @@ const baseRef = base
 
 // Os scripts da tlc-implement ficam no diretório da skill. O agente resolve o path,
 // porque a skill pode estar instalada no projeto ou no home.
-const scripts =
+// Depois da Implement, que devolve o path absoluto em skill_dir, os prompts levam o path pronto.
+let scripts =
   'Os scripts citados são os da skill tlc-implement: rode `python3 <skill-dir>/scripts/<nome>.py`, ' +
   'onde <skill-dir> é o diretório do SKILL.md da tlc-implement instalada. '
+let skillDir = '<skill-dir>'
+
+// agent() aguardado direto lança quando o agente trava em todas as tentativas, quando a saída não
+// valida no schema em cinco tentativas e quando o budget acaba; só parada manual e erro de API
+// devolvem null. Um throw encerraria o run sem passar por finish(): sem user_actions, sem
+// relatório e sem logbook. Toda etapa chama run(), que troca o throw pelo null que ela já trata.
+const failures = {}
+const run = async (prompt, opts) => {
+  try {
+    return await agent(prompt, opts)
+  } catch (err) {
+    failures[opts.label] = String(err?.message ?? err)
+    log(`⚠️ ${opts.label}: ${failures[opts.label]}`)
+    return null
+  }
+}
+// O motivo que vai no texto da pendência.
+const why = label => failures[label] ?? 'bloqueio ou erro'
 
 // ── O que depende do usuário ────────────────────────────────────────────────
 // Toda pendência que só o usuário resolve entra aqui, na hora em que o script a descobre, e sai
@@ -111,7 +130,13 @@ const buildReport = (result, d) => {
     `- **Plano:** ${planPath}`,
     `- **Estado:** ${result.stopped ? `parou: ${result.stopped}` : 'o fluxo foi até o fim'}`,
     `- **PR:** ${result.pr_url || 'não foi aberto'}`,
-    `- **Gate:** ${result.gate ? `${result.gate.ok ? 'verde' : 'vermelho'} em ${result.gate.head || 'HEAD não informado'}: ${result.gate.last_line}` : 'não rodou'}`,
+    `- **Gate:** ${
+      !result.gate
+        ? 'não rodou'
+        : d.gate_stage && !d.gate
+          ? result.gate.last_line
+          : `${result.gate.ok ? 'verde' : 'vermelho'} em ${result.gate.head || 'HEAD não informado'}: ${result.gate.last_line}`
+    }`,
     '',
     '## O que depende de você',
     '',
@@ -200,7 +225,7 @@ const buildReport = (result, d) => {
 const writeReport = (result, detail) => {
   const head = detail.gate?.head || detail.verified_head || detail.implement?.head || ''
   const path = `${runsDir}/${detail.implement?.feature || featureFromPlan}${head ? `-${head}` : ''}.md`
-  return agent(
+  return run(
     `Grave o arquivo "${path}", a partir da raiz do repositório, com o conteúdo markdown abaixo, exatamente como está ` +
       '(sem reformatar, resumir ou completar), criando a pasta se faltar e substituindo o arquivo se ele existir. ' +
       `Se o git não ignora "${runsDir}/" (git check-ignore -q ${runsDir}/x falha), acrescente a linha "${runsDir}/" ao arquivo indicado por ` +
@@ -224,7 +249,7 @@ const writeReport = (result, detail) => {
 // Roda em toda saída do fluxo, inclusive nas que param cedo.
 // O agente não tem a conversa, então o resumo do run faz o papel dela.
 const writeLogbook = async outcome => {
-  const entry = await agent(
+  const entry = await run(
     'Invoque a skill logbook (via Skill tool) e registre este run do workflow tlc-dev-flow. ' +
       `Você não tem a conversa: use o resumo do run abaixo, o git log do dia e, para o detalhe de cada fase, ` +
       `${outcome.report_path ? `o relatório do run em ${outcome.report_path}` : 'só o resumo (o relatório do run não foi gravado)'}. Plano: ${planPath}.\n\n` +
@@ -234,6 +259,7 @@ const writeLogbook = async outcome => {
       label: 'logbook',
       phase: 'Logbook',
       model: 'sonnet',
+      effort: 'low',
       schema: {
         type: 'object',
         properties: {
@@ -255,10 +281,21 @@ const writeLogbook = async outcome => {
 const finish = async (detail, stopped = '') => {
   phase('Logbook')
   const impl = detail.implement
-  const lastGate =
-    detail.gate ??
-    (detail.pr_repair ? { gate_ok: detail.pr_repair.gate_ok, gate_last_line: detail.pr_repair.gate_last_line, head: detail.pr_repair.head } : detail.pr)
-  const skillDir = impl?.skill_dir || '<diretório do SKILL.md da tlc-implement>'
+  // gate_stage: o fluxo chegou à etapa Gate. Dali em diante só o gate final vale: se ele não
+  // concluiu, o resultado diz isso, em vez de repetir o gate verde da abertura do PR.
+  const prGate = detail.pr_repair
+    ? { gate_ok: detail.pr_repair.gate_ok, gate_last_line: detail.pr_repair.gate_last_line, head: detail.pr_repair.head }
+    : detail.pr
+  const lastGate = detail.gate_stage
+    ? detail.gate ?? {
+        gate_ok: false,
+        gate_last_line:
+          'o gate final não concluiu' +
+          (detail.gate_repair?.gate_ok ? `; o reparo relatou verde em ${detail.gate_repair.head}, sem o gate rodar de novo sobre ele` : ''),
+        head: '',
+      }
+    : prGate
+  const userSkillDir = impl?.skill_dir || '<diretório do SKILL.md da tlc-implement>'
   const review = detail.code_review
   const result = {
     user_actions: userActions,
@@ -266,14 +303,14 @@ const finish = async (detail, stopped = '') => {
     ...(stopped ? { stopped } : {}),
     pr_url: detail.pr?.pr_url ?? '',
     gate: lastGate
-      ? { ok: !!lastGate.gate_ok, last_line: lastGate.gate_last_line ?? '', head: lastGate.head || detail.verified_head || '' }
+      ? { ok: !!lastGate.gate_ok, last_line: lastGate.gate_last_line ?? '', head: lastGate.head || (detail.gate_stage && !detail.gate ? '' : detail.verified_head) || '' }
       : null,
     report_path: '',
     // As linhas exatas: o argumento é o nome da feature. Com um path, check_proofs.py procura
     // .specs/features/.specs/features/<feature>; sem argumento, validate_verification.py valida
     // todas as features concluídas do repositório.
     gate_commands: impl?.feature
-      ? [`python3 ${skillDir}/scripts/check_proofs.py ${impl.feature}`, `python3 ${skillDir}/scripts/validate_verification.py ${impl.feature}`]
+      ? [`python3 ${userSkillDir}/scripts/check_proofs.py ${impl.feature}`, `python3 ${userSkillDir}/scripts/validate_verification.py ${impl.feature}`]
       : [],
     review_reports: review
       ? {
@@ -346,7 +383,7 @@ const IMPLEMENT_SCHEMA = {
 // proofs.md (validate_verification.py recusa proofs.md gerado sobre mudança sem commit).
 // O fluxo para antes de qualquer commit, em vez de guardar a mudança com git stash: se o
 // run cair no meio, um stash automático esconderia o trabalho do usuário.
-const impl = await agent(
+const impl = await run(
   'Antes de tudo, rode `git status --porcelain` na raiz do repositório. Se alguma linha apontar um arquivo fora de .specs/, ' +
     'pare sem invocar skill, sem editar e sem commitar: retorne status "dirty_tree", com os arquivos em summary e os demais campos vazios. ' +
     `Com a árvore limpa fora de .specs/, invoque a skill tlc-implement (via Skill tool) e implemente o plano aprovado em ${planPath}. ` +
@@ -367,11 +404,11 @@ const impl = await agent(
     'Se a skill recusar o plano, pare e retorne status "refused" com o motivo em summary. ' +
     'Retorne em skill_dir o path absoluto do <skill-dir>. ' +
     scripts,
-  { label: 'implement', phase: 'Implement', model: 'opus', schema: IMPLEMENT_SCHEMA },
+  { label: 'implement', phase: 'Implement', model: 'opus', effort: 'medium', schema: IMPLEMENT_SCHEMA },
 )
 if (!impl) {
-  needUser('action', 'Implement', `Rodar o tlc-dev-flow de novo sobre ${planPath}: a etapa Implement não concluiu (bloqueio ou erro) e nada foi entregue.`)
-  return await fail('A etapa Implement não concluiu (bloqueio ou erro).')
+  needUser('action', 'Implement', `Rodar o tlc-dev-flow de novo sobre ${planPath}: a etapa Implement não concluiu (${why('implement')}) e nada foi entregue.`)
+  return await fail(`A etapa Implement não concluiu (${why('implement')}).`)
 }
 if (impl.status === 'dirty_tree') {
   needUser('action', 'Implement', `Commitar ou guardar com git stash as mudanças fora de .specs/ e rodar o workflow de novo: ${impl.summary}`)
@@ -389,6 +426,14 @@ if (impl.status === 'refused') {
 }
 const issue = issueArg || impl.issue || ''
 const feature = impl.feature
+// O path que a Implement devolveu vai pronto nos prompts seguintes, com a saída para quando ele não serve.
+const implSkillDir = String(impl.skill_dir ?? '').trim().replace(/\/+$/, '')
+if (implSkillDir) {
+  skillDir = implSkillDir
+  scripts =
+    `Os scripts da skill tlc-implement ficam em ${skillDir}/scripts/: rode \`python3 ${skillDir}/scripts/<nome>.py\`. ` +
+    'Se esse diretório não existir, use o do SKILL.md da tlc-implement instalada. '
+}
 log(`Feature ${feature} na branch ${impl.branch} em ${impl.head} (status: ${impl.status})`)
 
 // Cadeia de autorização explícita: cada subagente é avaliado pelo prompt que recebe, isolado.
@@ -447,7 +492,7 @@ const FIX_SCHEMA = {
     closed: { type: 'array', items: { type: 'string' }, description: 'Cada achado fechado, com o commit e o check que agora o prova' },
     checks_added: { type: 'array', items: { type: 'string' }, description: 'Só os IDs dos checks acrescentados em checks.md nesta passada (ex.: "C42"), ou vazio' },
     checks_refixed: { type: 'array', items: { type: 'string' }, description: 'Só os IDs dos checks que já existiam, que o Verifier reprovou e que esta passada corrigiu no teste ou no código (ex.: "C44"), ou vazio' },
-    code_changed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou código fora de .specs/' },
+    code_changed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou qualquer arquivo fora de .specs/, inclusive documentação' },
     proofs_green: { type: 'boolean', description: 'true quando check_proofs.py saiu com 0 no HEAD final' },
     head: { type: 'string', description: 'SHA curto do HEAD final' },
     summary: { type: 'string' },
@@ -472,7 +517,7 @@ const naoCorrige =
 const verifierPrompt = (range, newChecks, rejudge) =>
   'Você é o Verifier da skill tlc-implement: um agente novo, que não escreveu este código. ' +
   scripts +
-  `Leia <skill-dir>/references/verify.md e faça o que as seções "What the Verifier does" e "Report" mandam, para a feature "${feature}". ` +
+  `Leia ${skillDir}/references/verify.md e faça o que as seções "What the Verifier does" e "Report" mandam, para a feature "${feature}". ` +
   `Arquivos: ${featureDir}/plan.md, ${featureDir}/checks.md (sem ler o \`## Handoff\`) e ${featureDir}/proofs.md. ` +
   `Intervalo do diff: ${range}. ` +
   (newChecks?.length || rejudge?.length
@@ -494,8 +539,9 @@ const verifierPrompt = (range, newChecks, rejudge) =>
 
 const screensPrompt = round =>
   'Você é o sub-agente de telas da skill tlc-implement: um agente novo, que não construiu estas telas. ' +
-  scripts +
-  `Leia <skill-dir>/references/verify-screens.md e julgue as imagens da feature "${feature}" como ele manda: ` +
+  // O prompt das telas não cita script; o texto só entra para dizer o que é o <skill-dir> quando o path não veio.
+  (implSkillDir ? '' : scripts) +
+  `Leia ${skillDir}/references/verify-screens.md e julgue as imagens da feature "${feature}" como ele manda: ` +
   `${featureDir}/plan.md, cada captura em ${featureDir}/captures/ e o \`<capture>.running.png\` ao lado dela. ` +
   (round === 1
     ? `Este é o round 1: escreva ${featureDir}/screens.md com o HEAD atual. `
@@ -505,11 +551,11 @@ const screensPrompt = round =>
 
 // Agentes novos são baratos de repetir; um Verifier que caiu por erro de API ganha mais uma tentativa.
 const fresh = async (prompt, opts) =>
-  (await agent(prompt, opts)) ?? (await agent(prompt, { ...opts, label: `${opts.label} (2ª tentativa)` }))
+  (await run(prompt, opts)) ?? (await run(prompt, { ...opts, label: `${opts.label} (2ª tentativa)` }))
 
 // A tlc-implement fecha o que o Verifier e as telas acharam, numa passada (build.md, "Then stop").
 const fixFindings = (contexto, phaseTitle, label, verifier, screens) =>
-  agent(
+  run(
     contexto +
       `Invoque a skill tlc-implement (via Skill tool) e retome a feature "${feature}" a partir dos arquivos em ${featureDir}/. ` +
       'Você é o autor: o Verifier e o sub-agente de telas, agentes novos deste workflow, já devolveram os relatórios. ' +
@@ -527,7 +573,7 @@ const fixFindings = (contexto, phaseTitle, label, verifier, screens) =>
       'não julgue as telas você mesmo: o workflow manda o round 2. ' +
       'Não rode validate_verification.py: o gate é de uma etapa seguinte. ' +
       scripts,
-    { label, phase: phaseTitle, model: 'opus', schema: FIX_SCHEMA },
+    { label, phase: phaseTitle, model: 'opus', effort: 'medium', schema: FIX_SCHEMA },
   )
 
 let screensRound = 0
@@ -553,6 +599,7 @@ const verifyRound = async ({ phaseTitle, fixPhase, labelPrefix, range, newChecks
             label: `${labelPrefix}verifier`,
             phase: phaseTitle,
             model: 'opus',
+            effort: 'high',
             schema: VERIFIER_SCHEMA,
           })
         : Promise.resolve(null),
@@ -562,6 +609,7 @@ const verifyRound = async ({ phaseTitle, fixPhase, labelPrefix, range, newChecks
             label: `${labelPrefix}screens-r${screensRound + 1}`,
             phase: phaseTitle,
             model: 'opus',
+            effort: 'high',
             schema: SCREENS_SCHEMA,
           })
         : Promise.resolve(null),
@@ -609,6 +657,7 @@ const verifyRound = async ({ phaseTitle, fixPhase, labelPrefix, range, newChecks
       label: `${labelPrefix}screens-r2`,
       phase: fixPhase,
       model: 'opus',
+      effort: 'high',
       schema: SCREENS_SCHEMA,
     })
     if (r2) {
@@ -709,9 +758,10 @@ const GATE_REPAIR_SCHEMA = {
     gate_last_line: { type: 'string', description: 'Última linha de validate_verification.py depois do reparo' },
     head: { type: 'string', description: 'SHA curto do HEAD final' },
     summary: { type: 'string', description: 'Curto: o que causou cada erro e o que foi corrigido, ou por que não deu' },
+    pr_draft: { type: 'boolean', description: 'true quando o PR está em draft ao final desta etapa; false quando está pronto para revisão' },
     needs_user: USER_ITEMS_SCHEMA,
   },
-  required: ['gate_ok', 'gate_last_line', 'head', 'summary', 'needs_user'],
+  required: ['gate_ok', 'gate_last_line', 'head', 'summary', 'pr_draft', 'needs_user'],
 }
 
 // check_proofs.py roda o check inteiro do repo e o e2e, e passa do limite de 10 minutos de um
@@ -727,7 +777,7 @@ const PROOFS_EM_SEGUNDO_PLANO =
   'Só trate como falha por tempo o que passar de 20 minutos, e diga isso no resultado. '
 
 const repairGate = (etapa, gateOutput, prUrl) =>
-  agent(
+  run(
     contextoAutorizado(`${etapa} (reparo do gate)`, prUrl) +
       scripts +
       `Invoque a skill tlc-implement (via Skill tool) e retome a feature "${feature}" a partir dos arquivos em ${featureDir}/. ` +
@@ -742,22 +792,29 @@ const repairGate = (etapa, gateOutput, prUrl) =>
       `Depois rode \`check_proofs.py ${feature}\` se algum commit mudou o HEAD, e \`validate_verification.py ${feature}\`. ` +
       PROOFS_EM_SEGUNDO_PLANO +
       `Faça push dos commits para ${impl.branch}. ` +
+      // O PR nasceu draft porque o gate estava vermelho; com o gate verde ele deixa de ser.
       (etapa === 'PR'
-        ? `No corpo do PR ${prUrl}, troque a saída antiga do gate pela última linha nova do validador e, com o gate ainda vermelho, pela saída nova inteira. `
-        : ''),
-    { label: `gate-repair-${etapa.toLowerCase()}`, phase: etapa, model: 'opus', schema: GATE_REPAIR_SCHEMA },
+        ? `Com o gate verde, tire o PR ${prUrl} do draft (\`gh pr ready\`, ou o equivalente do servidor Git; ` +
+          'isso também é escopo autorizado pelo usuário) e troque no corpo a saída antiga do gate pela última linha nova do validador. ' +
+          'Com o gate ainda vermelho, o PR fica em draft e o corpo leva a saída nova inteira. '
+        : '') +
+      'Retorne em pr_draft o estado do PR ao final, lido do servidor Git. ',
+    { label: `gate-repair-${etapa.toLowerCase()}`, phase: etapa, model: 'opus', effort: 'medium', schema: GATE_REPAIR_SCHEMA },
   )
 
 // ── Etapa 4: PR ─────────────────────────────────────────────────────────────
 // O gate decide o tipo do PR pelo exit code do script, não pelo relato da etapa Implement.
 // validate_verification.py só lê arquivos e já falha quando proofs.md não é do HEAD atual,
-// então check_proofs.py não roda de novo aqui.
+// então check_proofs.py só roda de novo aqui quando as telas foram julgadas: a prova `browser`
+// fica "not judged (screens.md)" no proofs.md até check_proofs.py rodar depois do screens.md, e
+// sem isso todo plano com captura abriria o PR em draft.
 phase('PR')
 
 const PR_SCHEMA = {
   type: 'object',
   properties: {
     pr_url: { type: 'string', description: 'URL do PR criado' },
+    draft: { type: 'boolean', description: 'true quando o PR foi criado como draft' },
     gate_ok: { type: 'boolean', description: 'true quando validate_verification.py saiu com 0' },
     gate_last_line: { type: 'string', description: 'Última linha da saída de validate_verification.py' },
     gate_output: { type: 'string', description: 'Saída inteira de validate_verification.py quando o exit code não foi 0, ou ""' },
@@ -765,13 +822,18 @@ const PR_SCHEMA = {
     captures_published: { type: 'boolean', description: 'true quando o corpo do PR leva pelo menos uma captura de tela' },
     issue_comment: { type: 'string', description: 'URL do comentário com o link do PR na issue, ou por que não foi comentado ("" sem issue)' },
   },
-  required: ['pr_url', 'gate_ok', 'gate_last_line'],
+  required: ['pr_url', 'draft', 'gate_ok', 'gate_last_line', 'gate_output', 'captures', 'captures_published', 'issue_comment'],
 }
 
-const pr = await agent(
+const pr = await run(
   contextoAutorizado('PR') +
     scripts +
-    `Na raiz do repositório, rode \`validate_verification.py ${feature}\` e guarde a saída e o exit code. ` +
+    (screensRound > 0
+      ? `O sub-agente de telas escreveu ${featureDir}/screens.md depois da última rodada das provas: na raiz do repositório, ` +
+        `com a árvore limpa fora de .specs/, rode \`check_proofs.py ${feature}\` para o proofs.md ler o julgamento das telas. ` +
+        PROOFS_EM_SEGUNDO_PLANO +
+        `Depois rode \`validate_verification.py ${feature}\` e guarde a saída e o exit code. `
+      : `Na raiz do repositório, rode \`validate_verification.py ${feature}\` e guarde a saída e o exit code. `) +
     `Faça push da branch ${impl.branch} e crie um PR dela para ${baseRef}, seguindo as convenções de PR do repositório ` +
     (issue
       ? `e citando a issue ${issue} no título e no corpo, só neles; o PR fica sem vínculo com work items do servidor Git (ex.: sem \`--work-items\` no Azure DevOps). `
@@ -793,10 +855,10 @@ const pr = await agent(
         '"#45" num repositório GitHub é GitHub Issues (`gh issue comment 45`). Não mude status, responsável nem outro campo da issue. ' +
         'Sem acesso ao tracker, não comente e explique em issue_comment. '
       : ''),
-  { label: 'pr', phase: 'PR', model: 'sonnet', schema: PR_SCHEMA },
+  { label: 'pr', phase: 'PR', model: 'sonnet', effort: 'medium', schema: PR_SCHEMA },
 )
 if (!pr?.pr_url) {
-  needUser('action', 'PR', `Abrir o PR da branch ${impl.branch}: a etapa PR não devolveu o link. Os commits da feature estão na branch local.`)
+  needUser('action', 'PR', `Abrir o PR da branch ${impl.branch}: a etapa PR não devolveu o link (${why('pr')}). Os commits da feature estão na branch local.`)
   return await fail('A etapa PR não retornou o link do PR.', { implement: impl, verified_head: head, unverified })
 }
 log(`PR criado: ${pr.pr_url}`)
@@ -829,12 +891,18 @@ if (!pr.gate_ok) {
   prRepair = repair
   log(`Gate verde depois do reparo em ${repair.head}: ${repair.summary}`)
 }
+// Gate verde e PR em draft: o reparo não o tirou do draft, ou a etapa PR o abriu assim sem o gate pedir.
+if (prRepair ? prRepair.pr_draft : pr.draft) {
+  log('⚠️ O gate está verde e o PR continua em draft.')
+  needUser('action', 'PR', `Tirar o PR ${pr.pr_url} do draft: o gate está verde e o PR continua em draft.`)
+}
 
 // ── Etapa 5: Code Review ────────────────────────────────────────────────────
 // O plano vai direto para o code-review-flow, sem a busca "auto": o path já é conhecido.
 phase('Code Review')
 
-let review
+let review = null
+let reviewError = 'não devolveu resultado'
 try {
   review = await workflow('code-review-flow', {
     pr: pr.pr_url,
@@ -843,8 +911,11 @@ try {
     called_by: 'tlc-dev-flow',
   })
 } catch (err) {
-  needUser('action', 'Code Review', `Rodar o workflow code-review-flow sobre ${pr.pr_url}: ele falhou (${err?.message ?? err}), e as etapas PR Fixes, Docs Audit e Gate não rodaram.`)
-  return await fail(`O code-review-flow falhou: ${err?.message ?? err}. Rode-o de novo sobre ${pr.pr_url}.`, {
+  reviewError = String(err?.message ?? err)
+}
+if (!review) {
+  needUser('action', 'Code Review', `Rodar o workflow code-review-flow sobre ${pr.pr_url}: ele falhou (${reviewError}), e as etapas PR Fixes, Docs Audit e Gate não rodaram.`)
+  return await fail(`O code-review-flow falhou: ${reviewError}. Rode-o de novo sobre ${pr.pr_url}.`, {
     implement: impl,
     verified_head: head,
     unverified,
@@ -872,7 +943,7 @@ const fixesSource = finalReport
     'verificando cada um contra o código antes de aceitar: premissa que não procede, correção que quebraria funcionalidade existente, ' +
     'overengineering e item fora do escopo do plano são improcedentes. '
 
-const fixes = await agent(
+const fixes = await run(
   contextoAutorizado('PR Fixes', pr.pr_url) +
     `Invoque a skill tlc-implement (via Skill tool) e retome a feature "${feature}" a partir dos arquivos em .specs/features/${feature}/. ` +
     fixesSource +
@@ -899,57 +970,37 @@ const fixes = await agent(
     label: 'pr-fixes',
     phase: 'PR Fixes',
     model: 'opus',
+    effort: 'medium',
     schema: {
       type: 'object',
       properties: {
-        applied: { type: 'array', items: { type: 'string' }, description: 'Correções aplicadas' },
+        applied: { type: 'array', items: { type: 'string' }, description: 'Correções aplicadas, ou vazio' },
         checks_added: { type: 'array', items: { type: 'string' }, description: 'Só os IDs dos checks acrescentados em checks.md (ex.: "C42"), ou vazio' },
-        rejected: { type: 'array', items: { type: 'string' }, description: 'Itens não aplicados e o motivo' },
+        rejected: { type: 'array', items: { type: 'string' }, description: 'Itens não aplicados e o motivo, ou vazio' },
         user_decisions: USER_ITEMS_SCHEMA,
-        code_changed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou código fora de .specs/' },
+        code_changed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou qualquer arquivo fora de .specs/, inclusive documentação' },
         head: { type: 'string', description: 'SHA curto do HEAD final' },
         summary: { type: 'string', description: 'Resumo curto do ciclo de correção' },
       },
-      required: ['checks_added', 'user_decisions', 'code_changed', 'head', 'summary'],
+      required: ['applied', 'checks_added', 'rejected', 'user_decisions', 'code_changed', 'head', 'summary'],
     },
   },
 )
 if (!fixes) {
-  log(`⚠️ Etapa PR Fixes não concluiu (bloqueio ou erro) — aplicar manualmente as correções de ${finalReport ?? review.consolidated_report}.`)
-  needUser('action', 'PR Fixes', `Aplicar as correções de ${finalReport ?? review.consolidated_report} no PR: a etapa PR Fixes não concluiu.`)
+  log(`⚠️ Etapa PR Fixes não concluiu (${why('pr-fixes')}) — aplicar manualmente as correções de ${finalReport ?? review.consolidated_report}.`)
+  needUser('action', 'PR Fixes', `Aplicar as correções de ${finalReport ?? review.consolidated_report} no PR: a etapa PR Fixes não concluiu (${why('pr-fixes')}).`)
 } else {
   needUserItems('decision', 'PR Fixes', fixes.user_decisions)
-}
-
-// ── Etapa 7: Re-verify ──────────────────────────────────────────────────────
-// Um Verifier novo julga só os checks que a PR Fixes acrescentou, no intervalo que ela
-// commitou. As telas têm round 2 quando a PR Fixes mudou código e o round 2 ainda não rodou.
-if (fixes) {
   head = fixes.head
-  const added = fixes.checks_added ?? []
-  const screensAgain = impl.screens_owed && fixes.code_changed && screensRound === 1
-  if (added.length || screensAgain) {
-    phase('Re-verify')
-    head = await verifyRound({
-      phaseTitle: 'Re-verify',
-      fixPhase: 'Re-verify',
-      labelPrefix: 're-',
-      range: `${headBeforeFixes}..HEAD`,
-      newChecks: added,
-      withVerifier: added.length > 0,
-      withScreens: screensAgain,
-      fixContext: contextoAutorizado('Re-verify', pr.pr_url) + `Ao final, faça push para a branch ${impl.branch}. `,
-    })
-  } else if (impl.screens_owed && fixes.code_changed && screensRound === 2) {
-    log('⚠️ A PR Fixes mudou código depois do round 2 das telas: não há round 3, a revisão das telas vai para o usuário.')
-    telasSemRound('PR Fixes', 'não há round 3')
-  }
 }
 
-// ── Etapa 8: Docs Audit ─────────────────────────────────────────────────────
+// ── Etapa 7: Docs Audit ─────────────────────────────────────────────────────
+// Roda antes da Re-verify: validate_verification.py conta como código todo arquivo fora de
+// .specs/ commitado depois do HEAD que as telas julgaram, inclusive documentação. Com a
+// auditoria antes, o round 2 das telas julga o HEAD que já tem os commits dela.
 phase('Docs Audit')
 
-const docsAudit = await agent(
+const docsAudit = await run(
   contextoAutorizado('Docs Audit', pr.pr_url) +
     'Invoque a skill docs-generator (via Skill tool) e realize a auditoria de documentação desta branch. ' +
     `Contexto: as etapas anteriores de code review e correção já rodaram. Resumo das correções aplicadas no PR: ${fixes?.summary ?? 'n/d'}. ` +
@@ -976,29 +1027,55 @@ const docsAudit = await agent(
     label: 'docs-audit',
     phase: 'Docs Audit',
     model: 'opus',
+    effort: 'medium',
     schema: {
       type: 'object',
       properties: {
-        docs_updated: { type: 'array', items: { type: 'string' }, description: 'Arquivos de documentação criados ou atualizados' },
-        adrs_created: { type: 'array', items: { type: 'string' }, description: 'ADRs promovidos a partir de achados da auditoria' },
+        docs_updated: { type: 'array', items: { type: 'string' }, description: 'Arquivos de documentação criados ou atualizados, ou vazio' },
+        adrs_created: { type: 'array', items: { type: 'string' }, description: 'ADRs promovidos a partir de achados da auditoria, ou vazio' },
+        committed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou arquivo fora de .specs/' },
         summary: { type: 'string', description: 'Resumo da auditoria de documentação' },
       },
-      required: ['summary'],
+      required: ['docs_updated', 'adrs_created', 'committed', 'summary'],
     },
   },
 )
 if (!docsAudit) {
-  log('⚠️ Etapa Docs Audit não concluiu (bloqueio ou erro) — rodar docs-generator manualmente sobre a branch.')
-  needUser('action', 'Docs Audit', `Rodar a skill docs-generator sobre a branch ${impl.branch}: a auditoria de documentação não concluiu.`)
+  log(`⚠️ Etapa Docs Audit não concluiu (${why('docs-audit')}) — rodar docs-generator manualmente sobre a branch.`)
+  needUser('action', 'Docs Audit', `Rodar a skill docs-generator sobre a branch ${impl.branch}: a auditoria de documentação não concluiu (${why('docs-audit')}).`)
+}
+
+// ── Etapa 8: Re-verify ──────────────────────────────────────────────────────
+// Um Verifier novo julga só os checks que a PR Fixes acrescentou, no intervalo commitado desde
+// antes dela. As telas têm round 2 quando a PR Fixes ou a Docs Audit commitaram fora de .specs/
+// e o round 2 ainda não rodou; por isso a decisão das telas não depende de a PR Fixes ter concluído.
+const added = fixes?.checks_added ?? []
+const movedBy = [fixes?.code_changed ? 'PR Fixes' : '', docsAudit?.committed ? 'Docs Audit' : ''].filter(Boolean)
+const screensAgain = impl.screens_owed && movedBy.length > 0 && screensRound === 1
+if (added.length || screensAgain) {
+  phase('Re-verify')
+  head = await verifyRound({
+    phaseTitle: 'Re-verify',
+    fixPhase: 'Re-verify',
+    labelPrefix: 're-',
+    range: `${headBeforeFixes}..HEAD`,
+    newChecks: added,
+    withVerifier: added.length > 0,
+    withScreens: screensAgain,
+    fixContext: contextoAutorizado('Re-verify', pr.pr_url) + `Ao final, faça push para a branch ${impl.branch}. `,
+  })
+} else if (impl.screens_owed && movedBy.length > 0 && screensRound === 2) {
+  log(`⚠️ ${movedBy.join(' e ')} commitou fora de .specs/ depois do round 2 das telas: não há round 3, a revisão das telas vai para o usuário.`)
+  telasSemRound(movedBy.join(' e '), 'não há round 3')
 }
 
 // ── Etapa 9: Gate ───────────────────────────────────────────────────────────
-// Os commits do PR Fixes e do Docs Audit mudam o HEAD, e validate_verification.py falha
-// quando proofs.md não é do HEAD atual. Só o HEAD final interessa ao merge.
+// Os commits da PR Fixes, da Docs Audit e da Re-verify mudam o HEAD, e validate_verification.py
+// falha quando proofs.md não é do HEAD atual. Só o HEAD final interessa ao merge.
 phase('Gate')
 
 const runGate = label =>
-  agent(
+  run(
     contextoAutorizado('Gate', pr.pr_url) +
       scripts +
       `Na branch ${impl.branch}, com a árvore limpa fora de .specs/, rode \`check_proofs.py ${feature}\` e depois ` +
@@ -1012,11 +1089,12 @@ const runGate = label =>
         ? `Diga também no comentário que o Verifier independente não concluiu para: ${unverified.join('; ')}. `
         : '') +
       'Com os dois scripts em 0, transforme cada achado do verification.md numa lição com `lessons.py`, como ' +
-      '<skill-dir>/references/memory.md manda; uma feature sem achado não registra nada.',
+      `${skillDir}/references/memory.md manda; uma feature sem achado não registra nada.`,
     {
       label,
       phase: 'Gate',
       model: 'sonnet',
+      effort: 'medium',
       schema: {
         type: 'object',
         properties: {
@@ -1025,7 +1103,7 @@ const runGate = label =>
           gate_last_line: { type: 'string', description: 'Última linha da saída de validate_verification.py' },
           gate_output: { type: 'string', description: 'Saída inteira do script que falhou (check_proofs.py ou validate_verification.py), ou ""' },
         },
-        required: ['gate_ok', 'gate_last_line'],
+        required: ['head', 'gate_ok', 'gate_last_line', 'gate_output'],
       },
     },
   )
@@ -1042,14 +1120,17 @@ if (gate && !gate.gate_ok) {
   }
 }
 if (!gate) {
-  log('⚠️ Etapa Gate não concluiu — rodar check_proofs.py e validate_verification.py manualmente.')
-  needUser('action', 'Gate', 'Rodar o gate à mão com as linhas de gate_commands: a etapa Gate não concluiu, e o HEAD final não foi verificado.')
+  const afterRepair = gateRepair?.gate_ok ? ` O reparo relatou verde em ${gateRepair.head}, mas o gate não rodou de novo sobre ele.` : ''
+  const label = gateRepair?.gate_ok ? 'gate (depois do reparo)' : 'gate'
+  log(`⚠️ Etapa Gate não concluiu (${why(label)}) — rodar check_proofs.py e validate_verification.py manualmente.${afterRepair}`)
+  needUser('action', 'Gate', `Rodar o gate à mão com as linhas de gate_commands: a etapa Gate não concluiu (${why(label)}), e o HEAD final não foi verificado.${afterRepair}`)
 } else if (!gate.gate_ok) {
   log(`⚠️ Gate final vermelho: ${gate.gate_last_line}`)
   needUser('action', 'Gate', `Deixar o gate verde antes do merge: ele terminou vermelho em ${gate.head || 'HEAD'} (${gate.gate_last_line}). A saída inteira está no relatório do run e no comentário do PR.`)
 }
 
 return await finish({
+  gate_stage: true,
   implement: impl,
   verified_head: head,
   unverified,
