@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tlc-plan` and `tlc-implement` (`skills/engineering/build/`, global):
+  third-party copies of the Tech Leads Club skills, so Dev-OS can change them
+  and still take upstream versions with `sync-third-party-skills.sh`. They
+  left the `tlc-skills` entry of `external-skills.yaml`, which would install
+  the upstream version over the copy.
+
 - `talk-digest` (`skills/learning/talk-digest/`, user-invoked): turns an
   automatic talk transcript into a short PT-BR record for later reference.
   It labels each argument as fact, opinion or bet, lists the gaps (claims
@@ -118,6 +124,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the manual rendered inside the application.
 
 ### Changed
+
+- `tlc-dev-flow` 2.3.0 returns `incomplete`, the stages that gave no result.
+  When there is one, the first pending item says to resume the run with
+  `resumeFromRunId`, and the manual items of those stages stay as the way out
+  in another session. The stages with an outside effect say what to do on a
+  second run: PR updates the open PR, PR Fixes edits its comment, the gate
+  keeps a comment it already left for the same `HEAD`, and the fix stages
+  report from the commit range, not from what the agent did this time.
+- `tlc-dev-flow` 2.3.0 rewrites the stage prompts. Docs Audit calls
+  `docs-generator` in its commit-scoped mode over the feature's commits, with
+  no step that waits for a user. Implement ends on a `check_proofs.py` result
+  a plan with captures can reach. PR lists its steps in the order they run.
+  The screens round 2 defers to the skill's "The second round" section, which
+  keeps its regression check. One instruction for `check_proofs.py`, with the
+  20-minute wait, serves every stage that runs it.
+- `tlc-dev-flow` 2.3.0 records the lessons in an agent of their own after a
+  green gate, only when a Verifier returned a finding. They were a last step
+  of the gate agent, with no field in its result.
+
+- `tlc-dev-flow` 2.2.0 gives the screens a round 2 only when PR Fixes or the
+  Docs Audit changed code. A commit that only changes documentation no check
+  cites no longer spends the round, because the Dev-OS copy of `tlc-implement`
+  (1.3.0) keeps the screens verdict over it. With the upstream
+  `tlc-implement` installed, such a commit turns the final gate red again.
+- `tlc-dev-flow` 2.2.0 checks the working tree in a stage of its own before
+  Implement. The check used to be the first step of the Implement prompt, so
+  an Implement that restarted after a stall stopped on its own leftovers.
+  When the tree is dirty and the feature already has a `checks.md`, the
+  pending item says to commit the leftovers as WIP on the feature branch.
+- `tlc-implement` 1.3.0 (Dev-OS copy): `validate_verification.py` keeps the
+  screens verdict of `screens.md` when every path changed since the judged
+  `HEAD` is documentation (`*.md` or under `docs/`) that no line of
+  `checks.md` cites, with a WARN. The copy also carries the same rule for
+  `proofs.md`, made in the installed copy on 2026-11-15 and now versioned.
+- A third-party skill whose scripts or references Dev-OS changed keeps a
+  `local-changes.md` beside its `SKILL.md`: one entry per change with what,
+  why, where, the test that covers it and when to drop it, plus what to check
+  after a sync. `tlc-implement` is the first one.
+
+- `tlc-dev-flow` 2.1.0 runs the Docs Audit before the Re-verify, and the
+  screens get their round 2 when either PR Fixes or the Docs Audit committed
+  outside `.specs/`. `validate_verification.py` counts every such file as
+  code, so a docs-only commit after the last screens round left the final gate
+  red on every feature with captures. Once round 2 is spent, a later commit
+  still goes to the user as a screens review.
+- `tlc-dev-flow` 2.1.0 and `code-review-flow` 1.2.0 set `effort` on every
+  agent: `high` for the stages that judge (Verifier, screens sub-agent,
+  reviewers, Final Review), `medium` for the stages that build or fix
+  (Implement, fixes, gate repair, Docs Audit) and for PR, Gate and the
+  consolidation, `low` for the report and the logbook. Before, a stage on
+  a model other than the session's ran at that model's saved `/effort` level,
+  which differs per machine. The `ultrathink` keyword left the Final Review
+  prompt.
+- `tlc-dev-flow` 2.1.0 passes the absolute `tlc-implement` path the Implement
+  stage returned to the later prompts, in place of the `<skill-dir>`
+  placeholder each agent resolved again, and requires in the schemas every
+  field the script reads (`captures_published`, `gate_output`, the gate's
+  `head`, `applied`, `rejected`, `docs_updated`).
 
 - `tlc-dev-flow` 2.0.0 returns a short result that opens with `user_actions`:
   every decision, judgement or manual action only the user can take, each with
@@ -311,6 +375,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table): it is no longer installed by `manage-mods.sh`.
 
 ### Fixed
+
+- `tlc-dev-flow` 2.3.0: the screens review went missing when PR Fixes also
+  added a check, repeated on every extra Verifier round, and left out the
+  rows that differ when round 2 ran in Re-verify. It is now one pending item,
+  with the rows.
+- `tlc-dev-flow` 2.3.0: after a gate repair that ended red, the result kept
+  the `HEAD` and the output from before the repair.
+- `tlc-dev-flow` 2.3.0: a PR Fixes that died after committing skipped
+  Re-verify, and its pending item said to apply every fix again. A read of
+  the repository now says which commits landed and which checks they added.
+- `tlc-dev-flow` 2.3.0: a code review with no Final Review went on with no
+  pending item, a pending item raised after the run report was written stayed
+  out of the file, and a green run still showed the output of a gate the
+  repair had fixed.
+- `tlc-dev-flow` 2.3.0: a gate red for a cause the script already knew spent
+  a repair on it and repeated the cause in the pending items. The repair is
+  told what is already with the user, and the gate item points to those.
+- `tlc-dev-flow` 2.3.0: a refused plan always read "change the plan". The
+  pending item now follows the cause, and each open question comes as a
+  decision with a concrete case.
+
+- `tlc-dev-flow` 2.1.0: a stage whose agent stalls on every attempt, fails its
+  schema five times or runs out of budget no longer ends the run with an
+  error. `agent()` throws in those cases when awaited directly, so the run
+  skipped the report, the logbook and `user_actions`; every call now goes
+  through a wrapper that turns the throw into the `null` each stage already
+  handles, and the error text goes into the pending item. `code-review-flow`
+  1.2.0 does the same for the Final Review and the Review Eval, so their
+  failure keeps the reports already written.
+- `tlc-dev-flow` 2.1.0: a feature with captures no longer opens its PR as a
+  draft for no reason. The `browser` proof stays "not judged (screens.md)" in
+  `proofs.md` until `check_proofs.py` runs after the screens sub-agent, and
+  nothing ran it; the PR stage now does, before the validator. When the gate
+  repair turns a red gate green it takes the PR out of draft, and a PR left in
+  draft with a green gate becomes a pending action.
+- `tlc-dev-flow` 2.1.0: a final gate that did not finish is reported as not
+  finished. The result used to fall back to the gate read when the PR was
+  opened and say green.
 
 - `tlc-dev-flow` 1.6.1: the Gate stage and the gate repair wait for
   `check_proofs.py` in the same turn, with a foreground

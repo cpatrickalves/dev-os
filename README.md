@@ -51,6 +51,8 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `python-cashews-cache` | Add caching with cashews and a diskcache backend |
 | `python-fastapi-api-key-auth` | Add X-API-Key header authentication to FastAPI apps |
 | `python-fastapi-projects` | Create production-ready FastAPI projects with async SQLAlchemy |
+| `tlc-implement` **global** | Implement an approved plan: freeze it into checks with proofs, build, and prove every check with a script and an independent Verifier (Tech Leads Club's skill, with the Dev-OS changes listed in its `local-changes.md`) |
+| `tlc-plan` **global** | Turn a request, ticket or PRD into one plan a human approves and a builder can act on without the conversation (Tech Leads Club's skill) |
 | `tlc-plan-view` **global** | Turn a `tlc-plan` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 
 #### `engineering/code-review/` — reviewing code and PRs
@@ -147,11 +149,11 @@ Third-party assets that are installed, not copied, are declared in two YAML cata
 |---------|--------|-------|-------------|
 | `langchain-skills` | [langchain-ai/langchain-skills](https://github.com/langchain-ai/langchain-skills) | project | LangChain, LangGraph and Deep Agents skills |
 | `shadcn-ui` | [shadcn/ui](https://ui.shadcn.com/docs/skills) | project | shadcn/ui skills |
-| `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-plan`, `tlc-implement`, `tlc-discover`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo` |
+| `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-discover`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo` |
 | `mattpocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | global | Matt Pocock skills: `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `setup-ts-deep-modules`, `wayfinder`, `setup-matt-pocock-skills`, `retro`, `grill-me`, `grilling`, `grill-with-docs`, `handoff`, `writing-for-agents` |
 | `tlc-playwright` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | project | Tech Leads Club skill: `playwright-skill` (browser automation and testing) |
 
-Third-party skills copied into `skills/` (such as `unslop`, `show-me` and `grill-with-ui`) record their upstream in frontmatter: `metadata.source` (a GitHub `tree/<ref>/<dir>` URL of the skill directory, or a gist URL with a `#file-<name>` anchor), `metadata.last_synced` (the date of the last copy from upstream, which is what marks a skill as third-party) and `metadata.local_changes` (what was adapted locally, or `"None."`). Own skills that are only inspired by external material cite it in `metadata.reference` instead.
+Third-party skills copied into `skills/` (such as `unslop`, `show-me` and `grill-with-ui`) record their upstream in frontmatter: `metadata.source` (a GitHub `tree/<ref>/<dir>` URL of the skill directory, or a gist URL with a `#file-<name>` anchor), `metadata.last_synced` (the date of the last copy from upstream, which is what marks a skill as third-party) and `metadata.local_changes` (what was adapted locally, or `"None."`). A copy whose scripts or references were changed also keeps a `local-changes.md` beside `SKILL.md`, with one entry per change: what, why, where, the test that covers it and when to drop it. A sync never touches that file, and it says what to check after one. Own skills that are only inspired by external material cite it in `metadata.reference` instead.
 
 `scripts/sync-third-party-skills.sh` lists them with the upstream changes since `last_synced`, and shows the upstream diff for the skills you pick. With `--apply` it merges those changes into the local copy (a three-way merge per file, so local adaptations survive; conflicts are left as markers) and bumps `last_synced`. It needs an authenticated `gh` and never commits.
 
