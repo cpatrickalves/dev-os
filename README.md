@@ -51,6 +51,8 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `python-cashews-cache` | Add caching with cashews and a diskcache backend |
 | `python-fastapi-api-key-auth` | Add X-API-Key header authentication to FastAPI apps |
 | `python-fastapi-projects` | Create production-ready FastAPI projects with async SQLAlchemy |
+| `tlc-implement` **global** | Implement an approved plan: freeze it into checks with proofs, build, and prove every check with a script and an independent Verifier (Tech Leads Club's skill) |
+| `tlc-plan` **global** | Turn a request, ticket or PRD into one plan a human approves and a builder can act on without the conversation (Tech Leads Club's skill) |
 | `tlc-plan-view` **global** | Turn a `tlc-plan` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 
 #### `engineering/code-review/` — reviewing code and PRs
@@ -147,7 +149,7 @@ Third-party assets that are installed, not copied, are declared in two YAML cata
 |---------|--------|-------|-------------|
 | `langchain-skills` | [langchain-ai/langchain-skills](https://github.com/langchain-ai/langchain-skills) | project | LangChain, LangGraph and Deep Agents skills |
 | `shadcn-ui` | [shadcn/ui](https://ui.shadcn.com/docs/skills) | project | shadcn/ui skills |
-| `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-plan`, `tlc-implement`, `tlc-discover`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo` |
+| `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-discover`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo` |
 | `mattpocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | global | Matt Pocock skills: `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `setup-ts-deep-modules`, `wayfinder`, `setup-matt-pocock-skills`, `retro`, `grill-me`, `grilling`, `grill-with-docs`, `handoff`, `writing-for-agents` |
 | `tlc-playwright` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | project | Tech Leads Club skill: `playwright-skill` (browser automation and testing) |
 

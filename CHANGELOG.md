@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tlc-plan` and `tlc-implement` (`skills/engineering/build/`, global):
+  third-party copies of the Tech Leads Club skills, so Dev-OS can change them
+  and still take upstream versions with `sync-third-party-skills.sh`. They
+  left the `tlc-skills` entry of `external-skills.yaml`, which would install
+  the upstream version over the copy.
+
 - `talk-digest` (`skills/learning/talk-digest/`, user-invoked): turns an
   automatic talk transcript into a short PT-BR record for later reference.
   It labels each argument as fact, opinion or bet, lists the gaps (claims
