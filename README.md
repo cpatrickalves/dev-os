@@ -55,6 +55,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `tlc-plan` **global** | Turn a request, ticket or PRD into one plan a human approves and a builder can act on without the conversation (Tech Leads Club's skill) |
 | `tlc-plan-view` **global** | Turn a `tlc-spec-lean` or `tlc-plan` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 | `tlc-spec-lean` **global** | Plan a feature with a human, build it one committed slice at a time, then have a fresh sub-agent review it and make one fix pass (Tech Leads Club's skill, unchanged) |
+| `/tlc-spec-lean-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `tlc-spec-lean-workflow` |
 
 #### `engineering/code-review/` — reviewing code and PRs
 

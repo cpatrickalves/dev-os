@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with one comment on it: the gate result, what was fixed, what was not and
   why, and each decision left for the user.
 
+- `/tlc-spec-lean-plan` (`skills/engineering/build/`, global, 1.0.0): plans an
+  issue with `tlc-spec-lean`. It reads the issue, its comments and the issues
+  linked to it and saves them in `request.md`. With the plan presented it
+  asks whether to grill it (`grill-with-docs` or `grill-with-ui`) or approve;
+  on approval it hands over the `Workflow({...})` command that starts
+  `tlc-spec-lean-workflow`.
+
 - `tlc-plan` and `tlc-implement` (`skills/engineering/build/`, global):
   third-party copies of the Tech Leads Club skills, so Dev-OS can change them
   and still take upstream versions with `sync-third-party-skills.sh`. They

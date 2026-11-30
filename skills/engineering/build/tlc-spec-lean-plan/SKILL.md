@@ -1,0 +1,67 @@
+---
+name: tlc-spec-lean-plan
+description: Plan an issue with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts tlc-spec-lean-workflow.
+argument-hint: "<issue id or URL> [base branch]"
+disable-model-invocation: true
+metadata:
+  version: "1.0.0"
+---
+
+# TLC Spec Lean: plan an issue
+
+Plan the issue in `$ARGUMENTS` with the **tlc-spec-lean** skill, then hand over to the
+`tlc-spec-lean-workflow` workflow.
+
+## 1. Read the issue
+
+Read the description, every comment, and every image or file attached. Then open each issue it
+links to - parent, sub-issues, blocking, blocked by, related, and any issue the text or a comment
+mentions - with its comments. Links are followed one level.
+
+Done when every linked issue is read, or named to the user as unreachable.
+
+## 2. Plan with tlc-spec-lean
+
+Invoke the tlc-spec-lean skill and follow its Plan phase until the plan is presented. Three
+things differ here:
+
+- **`request.md` carries the issue.** The workflow's reviewer checks the build against that file
+  sentence by sentence, and it is the only place the request reaches the reviewer. After the user's
+  message it holds the issue's id, title and URL, its description, and each comment in order with
+  author and date, all verbatim; then, for each linked issue, its id, title, how it is linked and,
+  verbatim, the passages that bear on this work. Attached images and files go into `captures/`,
+  listed by path. Done when every comment of the issue has its entry.
+- **`plan.md` is always written**, also for the small change the skill lets through with
+  `request.md` alone: the workflow takes only a `plan.md`.
+- **A comment or a linked issue that contradicts the description is a gray area**: ask which one
+  holds.
+
+## 3. Grill or approve
+
+With the plan presented, ask what comes next with AskUserQuestion:
+
+1. **Grill with docs**: the terminal interview. `/grill-with-docs` is user-invoked, so invoke the
+   two skills it runs, `grilling` and `domain-modeling`, on `plan.md`.
+2. **Grill with UI**: invoke `grill-with-ui` with `plan.md` as its source document.
+3. **Approve and hand over**: this choice is the approval. Write the `**Approved**` line with the
+   chosen option as the user's words and go to step 4.
+
+After a grill, each thing it settled goes into `plan.md` the way the Plan phase records an answer.
+Run `validate_plan.py`, present the plan and ask again. Any other reply is feedback on the plan:
+change it and ask again. Only option 3 leaves this step.
+
+## 4. Hand over
+
+This skill ends at the approval: Build and Review run in the workflow's own agents. End the turn
+with the command, filled in, in a code block:
+
+```
+Workflow({name: "tlc-spec-lean-workflow", args: {plan: "<absolute path to plan.md>", issue: "<issue id>", base: "<base branch>"}})
+```
+
+`base` is the branch PRs target here, which is not always the default branch: the one in
+`$ARGUMENTS`; else the one `CONTRIBUTING.md`, `AGENTS.md` or `CLAUDE.md` names for PRs; else the
+default branch.
+
+The workflow stops on a tree with changes outside `.specs/`: list under the command any that
+`git status --porcelain` shows, for the user to commit or stash first.
