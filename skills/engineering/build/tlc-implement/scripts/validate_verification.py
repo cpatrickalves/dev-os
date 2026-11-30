@@ -8,7 +8,9 @@ pass/fail run as the closing step. It reads the artifacts, never the target code
 
 What it checks:
   ERROR  - no verification.md, or no proofs.md (run check_proofs.py)
-  ERROR  - proofs.md written at another commit than HEAD, or over uncommitted changes
+  ERROR  - proofs.md written at another commit than HEAD, or over uncommitted changes; a proofs.md
+           from an ancestor of HEAD stands, with a WARN, when every path changed since it is
+           documentation (`*.md` or under `docs/`) that no line of checks.md cites
   ERROR  - a check in checks.md with no row in proofs.md, or a row that is not `pass`
   ERROR  - checks.md names `Build:` commands and proofs.md has no Build row, or one that failed
   ERROR  - no `## Checks` table in verification.md, a check with no row in it, or a row with no test
@@ -20,7 +22,8 @@ What it checks:
   ERROR  - a `walk` proof and no `**Walked:**` line in the Handoff
   ERROR  - plan.md with no `**Approved**: <date> - user: "<their words>"` line
   ERROR  - screens.md with no `**Round**:` line or past round 2, no `**HEAD**`, or code changed after
-           the HEAD it judged
+           the HEAD it judged; the verdict stands, with a WARN, when every path changed since it is
+           documentation (`*.md` or under `docs/`) that no line of checks.md cites
   WARN   - the report says self-verified (author == verifier: a degraded gate)
 
 Usage:
@@ -204,11 +207,11 @@ def _code_changed_since(root, sha):
     return [f for f in p.stdout.split() if not f.startswith(".specs/")]
 
 
-def _screens_verdicts(fdir, name):
+def _screens_verdicts(fdir, name, warnings):
     """screens.md is the screens sub-agent's verdict; a PASS cannot stand beside a screen that diverges.
 
     The verdict holds only for the code it judged: a commit that changes code after the judged HEAD
-    is a screen nobody looked at.
+    is a screen nobody looked at. Documentation no check cites draws no screen, so it does not count.
     """
     path = os.path.join(fdir, "screens.md")
     tables, lines = [], []
@@ -236,6 +239,13 @@ def _screens_verdicts(fdir, name):
         errors.append(f"{name}: screens.md names no `**HEAD**` - the screens sub-agent writes the commit it judged")
     else:
         changed = _code_changed_since(root, judged)
+        if changed:
+            cpath = os.path.join(fdir, "checks.md")
+            docs, _ = _docs_only_since(root, judged, _read(cpath) if os.path.exists(cpath) else "")
+            if docs is not None:
+                warnings.append(f"{name}: screens.md judged {judged} and stands at HEAD: only documentation no "
+                                f"check cites changed since ({', '.join(docs[:5])})")
+                changed = []
         if changed:
             errors.append(
                 f"{name}: screens.md judged {judged} and code changed since ({', '.join(changed[:4])}) - the "
@@ -295,6 +305,39 @@ CHECK_ID_RE = re.compile(r"^\**\s*(C\d+)\s*\**\s*[-–—:]")
 SHA_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
 
 
+def _is_doc(path):
+    return path.endswith(".md") or path.startswith("docs/")
+
+
+def _cited(path, checks_text):
+    """The path, or a folder of it two levels deep or more, appears in checks.md."""
+    parts = path.split("/")
+    candidates = [path] + ["/".join(parts[:i]) for i in range(len(parts) - 1, 1, -1)]
+    return next((c for c in candidates if c in checks_text), None)
+
+
+def _docs_only_since(root, sha, checks_text):
+    """(paths, None) when proofs.md at `sha` still proves HEAD: `sha` is an ancestor and every path
+    changed since is documentation no check cites. (None, why) otherwise."""
+    try:
+        anc = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=root,
+                             capture_output=True, text=True)
+    except OSError:
+        return None, "git cannot say"
+    if anc.returncode != 0:
+        return None, f"{sha} is not an ancestor of HEAD"
+    changed = _code_changed_since(root, sha)
+    if changed is None:
+        return None, "git cannot say"
+    code = [f for f in changed if not _is_doc(f)]
+    if code:
+        return None, f"code changed since ({', '.join(code[:5])})"
+    cited = [f"{f} (checks.md cites {c})" for f in changed for c in [_cited(f, checks_text)] if c]
+    if cited:
+        return None, f"a cited doc changed since: {', '.join(cited[:3])}"
+    return changed, None
+
+
 def _git_head(root):
     try:
         p = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True)
@@ -316,7 +359,15 @@ def _check_with_proofs(fdir, name, lines, checks_lines):
     if not m:
         errors.append(f"{name}: proofs.md names no `**HEAD**` - run check_proofs.py again")
     elif head and not (head.startswith(m.group(1)) or m.group(1).startswith(head)):
-        errors.append(f"{name}: proofs.md was written at {m.group(1)} and HEAD is {head} - run check_proofs.py again")
+        cpath = os.path.join(fdir, "checks.md")
+        checks_text = _read(cpath) if os.path.exists(cpath) else ""
+        changed, why = _docs_only_since(root, m.group(1), checks_text)
+        if changed is None:
+            errors.append(f"{name}: proofs.md was written at {m.group(1)} and HEAD is {head} ({why}) "
+                          f"- run check_proofs.py again")
+        else:
+            warnings.append(f"{name}: proofs.md was written at {m.group(1)} and stands at HEAD {head}: only "
+                            f"documentation no check cites changed since ({', '.join(changed[:5]) or 'nothing'})")
 
     tree = re.search(r"\*\*Tree\*\*\s*:\s*(\S+)", pbody)
     if tree and tree.group(1).lower().startswith("dirty"):
@@ -392,7 +443,7 @@ def _check_feature(fdir, name):
         errors.append(f"{name}: plan.md has no `**Approved**: <YYYY-MM-DD> - user: \"<their words>\"` line - the "
                       f"plan is approved by the user, in their words, before the checks")
     if plan_owes_pictures(plan, checks_lines):
-        errors += _screens_verdicts(fdir, name)
+        errors += _screens_verdicts(fdir, name, warnings)
         errors += _screen_evidence(fdir, plan, name)
     errors += _walk_logged(checks_lines, name)
     return errors, warnings

@@ -125,6 +125,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tlc-implement` 1.3.0 (Dev-OS copy): `validate_verification.py` keeps the
+  screens verdict of `screens.md` when every path changed since the judged
+  `HEAD` is documentation (`*.md` or under `docs/`) that no line of
+  `checks.md` cites, with a WARN. The copy also carries the same rule for
+  `proofs.md`, made in the installed copy on 2026-11-15 and now versioned.
+- A third-party skill whose scripts or references Dev-OS changed keeps a
+  `local-changes.md` beside its `SKILL.md`: one entry per change with what,
+  why, where, the test that covers it and when to drop it, plus what to check
+  after a sync. `tlc-implement` is the first one.
+
 - `tlc-dev-flow` 2.1.0 runs the Docs Audit before the Re-verify, and the
   screens get their round 2 when either PR Fixes or the Docs Audit committed
   outside `.specs/`. `validate_verification.py` counts every such file as

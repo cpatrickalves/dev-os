@@ -634,6 +634,98 @@ def run_tooling():
             ok = False
             print(f"  BROKEN  validate_verification.py: judged HEAD - kept: {kept.strip()[:200]} | stale: {stale.strip()[:200]}")
 
+    # proofs.md from an ancestor stands when only documentation no check cites changed since it.
+    if shipped("validate_verification") and shutil.which("git"):
+        root = scaffold()
+        fdir = os.path.join(root, ".specs", "features", FEATURE)
+
+        def git(*cmd):
+            return subprocess.run(["git", *cmd], cwd=root, capture_output=True, text=True).stdout.strip()
+
+        def commit(message):
+            git("add", "-A")
+            git("-c", "user.email=s@t", "-c", "user.name=selftest", "commit", "-qm", message)
+            return git("rev-parse", "--short", "HEAD")
+
+        def add(rel, text):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_artifact(path, text)
+
+        git("init", "-q")
+        proven = commit("feat: the code")
+        proofs = os.path.join(fdir, "proofs.md")
+        write_artifact(proofs, read_artifact(proofs).replace("e4f5a6b", proven))
+        checks = os.path.join(fdir, "checks.md")
+        write_artifact(checks, read_artifact(checks) + "\nThe manual: `docs/manual/billing.md`.\n")
+        commit("docs: the proofs")
+        add("README.md", "# readme\n")
+        add("docs/adr/0001-x.md", "# adr\n")
+        commit("docs: uncited docs")
+        code_docs, out_docs = run("validate_verification", root)
+        add("docs/manual/billing.md", "# manual\n")
+        commit("docs: a cited doc")
+        code_cited, out_cited = run("validate_verification", root)
+        git("reset", "-q", "--hard", "HEAD~1")
+        add("app.ts", "export const late = true\n")
+        commit("fix: code after the proofs")
+        code_code, out_code = run("validate_verification", root)
+        shutil.rmtree(root, ignore_errors=True)
+        if (code_docs == 0 and "stands at HEAD" in out_docs
+                and code_cited == 1 and "checks.md cites docs/manual" in out_cited
+                and code_code == 1 and "code changed since (app.ts)" in out_code):
+            print("  ok      validate_verification.py: proofs.md stands over uncited docs, not over a cited doc or code")
+        else:
+            ok = False
+            print(f"  BROKEN  validate_verification.py: docs-only reuse - docs={code_docs} {out_docs.strip()[:200]} | "
+                  f"cited={code_cited} {out_cited.strip()[:200]} | code={code_code} {out_code.strip()[:200]}")
+
+    # screens.md from an ancestor stands when only documentation no check cites changed since it.
+    if shipped("validate_verification") and shutil.which("git"):
+        root = scaffold()
+        fdir = os.path.join(root, ".specs", "features", FEATURE)
+        for artifact, edit in judged_capture().items():
+            path = os.path.join(fdir, artifact)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_artifact(path, edit(read_artifact(path)))
+
+        def git(*cmd):
+            return subprocess.run(["git", *cmd], cwd=root, capture_output=True, text=True).stdout.strip()
+
+        def commit(message):
+            git("add", "-A")
+            git("-c", "user.email=s@t", "-c", "user.name=selftest", "commit", "-qm", message)
+            return git("rev-parse", "--short", "HEAD")
+
+        def add(rel, text):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_artifact(path, text)
+
+        git("init", "-q")
+        judged = commit("feat: the screen")
+        screens = os.path.join(fdir, "screens.md")
+        write_artifact(screens, read_artifact(screens).replace("0a1b2c3", judged))
+        checks = os.path.join(fdir, "checks.md")
+        write_artifact(checks, read_artifact(checks) + "\nThe manual: `docs/manual/billing.md`.\n")
+        commit("docs: the verdict")
+        add("README.md", "# readme\n")
+        add("docs/adr/0001-x.md", "# adr\n")
+        commit("docs: uncited docs")
+        _, out_docs = run("validate_verification", root)
+        add("docs/manual/billing.md", "# manual\n")
+        commit("docs: a cited doc")
+        _, out_cited = run("validate_verification", root)
+        shutil.rmtree(root, ignore_errors=True)
+        stale = f"screens.md judged {judged} and code changed since"
+        if (f"screens.md judged {judged} and stands at HEAD" in out_docs and stale not in out_docs
+                and stale in out_cited):
+            print("  ok      validate_verification.py: a screens verdict stands over uncited docs, not over a cited doc")
+        else:
+            ok = False
+            print(f"  BROKEN  validate_verification.py: screens docs-only - docs: {out_docs.strip()[:300]} | "
+                  f"cited: {out_cited.strip()[:300]}")
+
     # the lessons store has to survive a real round-trip on disk, not only its unit checks
     if not shipped("lessons"):
         return ok

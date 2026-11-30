@@ -4,9 +4,9 @@ description: 'Implements work already planned - a plan.md from tlc-plan, or a sm
 license: CC-BY-4.0
 metadata:
   author: Tech Leads Club - github.com/tech-leads-club
-  version: "1.2.0"
+  version: "1.3.0"
   last_synced: "2026-11-30"
-  local_changes: "None."
+  local_changes: "validate_verification.py lets proofs.md and the screens verdict in screens.md stand over commits that only change documentation no check cites; selftest.py covers both. One entry per change in local-changes.md."
   source: "https://github.com/tech-leads-club/agent-skills/tree/main/packages/skills-catalog/skills/(development)/tlc-implement"
 ---
 
