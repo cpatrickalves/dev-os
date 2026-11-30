@@ -125,6 +125,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tlc-dev-flow` 2.2.0 gives the screens a round 2 only when PR Fixes or the
+  Docs Audit changed code. A commit that only changes documentation no check
+  cites no longer spends the round, because the Dev-OS copy of `tlc-implement`
+  (1.3.0) keeps the screens verdict over it. With the upstream
+  `tlc-implement` installed, such a commit turns the final gate red again.
+- `tlc-dev-flow` 2.2.0 checks the working tree in a stage of its own before
+  Implement. The check used to be the first step of the Implement prompt, so
+  an Implement that restarted after a stall stopped on its own leftovers.
+  When the tree is dirty and the feature already has a `checks.md`, the
+  pending item says to commit the leftovers as WIP on the feature branch.
 - `tlc-implement` 1.3.0 (Dev-OS copy): `validate_verification.py` keeps the
   screens verdict of `screens.md` when every path changed since the judged
   `HEAD` is documentation (`*.md` or under `docs/`) that no line of

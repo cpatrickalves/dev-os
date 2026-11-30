@@ -1,18 +1,18 @@
 export const meta = {
   name: 'tlc-dev-flow',
-  version: '2.1.0',
+  version: '2.2.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado da tlc-plan: tlc-implement → Verifier independente → PR → code review com o plano → correções pela tlc-implement → auditoria de docs → Verifier dos checks novos e round 2 das telas → gate final → logbook',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado pela tlc-plan (linha **Approved**) para executar de ponta a ponta. Sem plano tlc, use dev-flow. Uso: Workflow({name: "tlc-dev-flow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?}',
   phases: [
-    { title: 'Implement', detail: 'para se a árvore tiver mudança fora de .specs/; tlc-implement sobre o plano aprovado: checks, build e check_proofs.py verde; só commits locais', model: 'opus' },
+    { title: 'Implement', detail: 'uma etapa própria confere a árvore limpa fora de .specs/ e para o fluxo se ela não estiver; depois, tlc-implement sobre o plano aprovado: checks, build e check_proofs.py verde; só commits locais', model: 'opus' },
     { title: 'Verify', detail: 'Verifier (verify.md) e, quando um critério cita uma captura, o sub-agente de telas (verify-screens.md), como agentes novos do workflow', model: 'opus' },
     { title: 'Verify Fixes', detail: 'a tlc-implement fecha os achados com o commit em Closed; um Verifier novo julga o check acrescentado e rejulga o check reprovado que foi corrigido; round 2 das telas quando o código mudou', model: 'opus' },
     { title: 'PR', detail: 'roda check_proofs.py de novo quando as telas foram julgadas, confere o gate com validate_verification.py, faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; com o gate vermelho, a tlc-implement repara uma vez e o reparo verde tira o PR do draft, e o fluxo só para se o gate continuar vermelho (PR em draft)', model: 'sonnet' },
     { title: 'Code Review', detail: 'roda o code-review-flow sobre o PR, com o plano e a issue' },
     { title: 'PR Fixes', detail: 'a tlc-implement retoma a feature e aplica os achados procedentes do relatório final', model: 'opus' },
     { title: 'Docs Audit', detail: 'auditoria de documentação da branch com a skill docs-generator', model: 'opus' },
-    { title: 'Re-verify', detail: 'um Verifier novo julga só os checks que a PR Fixes acrescentou, e as telas ganham o round 2 quando a PR Fixes ou a Docs Audit commitaram fora de .specs/; a tlc-implement fecha o que eles acharem', model: 'opus' },
+    { title: 'Re-verify', detail: 'um Verifier novo julga só os checks que a PR Fixes acrescentou, e as telas ganham o round 2 quando a PR Fixes ou a Docs Audit mudaram código (documentação que nenhum check cita não conta); a tlc-implement fecha o que eles acharem', model: 'opus' },
     { title: 'Gate', detail: 'check_proofs.py (em segundo plano, até 20 minutos) e validate_verification.py no HEAD final, resultado comentado no PR; com o gate vermelho, a tlc-implement repara uma vez e o gate roda de novo', model: 'sonnet' },
     { title: 'Logbook', detail: 'sempre, em qualquer saída do fluxo: grava o relatório do run em .claude/runs/ e registra o run com a skill logbook', model: 'sonnet' },
   ],
@@ -359,8 +359,8 @@ const IMPLEMENT_SCHEMA = {
   properties: {
     status: {
       type: 'string',
-      enum: ['built', 'proofs_red', 'refused', 'dirty_tree'],
-      description: 'built: o build terminou e check_proofs.py saiu com 0; proofs_red: o build terminou e check_proofs.py não ficou verde; refused: a tlc-implement recusou o plano (sem **Approved**, pergunta blocks em aberto, ou trabalho que precisa voltar para a tlc-plan); dirty_tree: a árvore tinha mudança fora de .specs/ antes de começar, e nada foi feito',
+      enum: ['built', 'proofs_red', 'refused'],
+      description: 'built: o build terminou e check_proofs.py saiu com 0; proofs_red: o build terminou e check_proofs.py não ficou verde; refused: a tlc-implement recusou o plano (sem **Approved**, pergunta blocks em aberto, ou trabalho que precisa voltar para a tlc-plan)',
     },
     feature: { type: 'string', description: 'Nome da pasta em .specs/features/' },
     branch: { type: 'string', description: 'Branch local com os commits da feature' },
@@ -383,10 +383,49 @@ const IMPLEMENT_SCHEMA = {
 // proofs.md (validate_verification.py recusa proofs.md gerado sobre mudança sem commit).
 // O fluxo para antes de qualquer commit, em vez de guardar a mudança com git stash: se o
 // run cair no meio, um stash automático esconderia o trabalho do usuário.
+// A conferência é uma etapa própria: o resultado dela não se refaz quando a Implement recomeça
+// depois de um stall, nem num resume. Dentro do prompt da Implement, ela dispararia contra as
+// sobras da tentativa anterior da própria Implement.
+const planDir = planPath.replace(/\/[^/]*$/, '')
+const TREE_SCHEMA = {
+  type: 'object',
+  properties: {
+    clean: { type: 'boolean', description: 'true quando `git status --porcelain` não lista arquivo fora de .specs/' },
+    files: { type: 'array', items: { type: 'string' }, description: 'Cada arquivo fora de .specs/ que o git status listou, ou vazio' },
+    branch: { type: 'string', description: 'Branch atual' },
+    head: { type: 'string', description: 'SHA curto do HEAD' },
+    has_checks: { type: 'boolean', description: `true quando ${planDir}/checks.md existe` },
+  },
+  required: ['clean', 'files', 'branch', 'head', 'has_checks'],
+}
+const treePrompt =
+  'Esta etapa só lê o estado do repositório. Na raiz dele, rode `git status --porcelain`, `git rev-parse --abbrev-ref HEAD` e ' +
+  `\`git rev-parse --short HEAD\`, e confira se o arquivo ${planDir}/checks.md existe. Retorne o que encontrou.`
+const treeOpts = { label: 'tree-check', phase: 'Implement', model: 'sonnet', effort: 'low', schema: TREE_SCHEMA }
+const tree = (await run(treePrompt, treeOpts)) ?? (await run(treePrompt, { ...treeOpts, label: 'tree-check (2ª tentativa)' }))
+if (!tree) {
+  const motivo = why('tree-check (2ª tentativa)')
+  needUser('action', 'Implement', `Rodar o tlc-dev-flow de novo sobre ${planPath}: a conferência da árvore de trabalho não concluiu (${motivo}) e nada foi feito.`)
+  return await fail(`A conferência da árvore de trabalho não concluiu (${motivo}).`)
+}
+if (!tree.clean) {
+  const files = tree.files.join(', ')
+  needUser(
+    'action',
+    'Implement',
+    tree.has_checks
+      ? `Commitar como WIP na branch ${tree.branch} as mudanças fora de .specs/ que forem de uma tentativa anterior desta feature (${planDir}/checks.md já existe) ` +
+          `e rodar o workflow de novo, que retoma a partir delas; o que for mudança sua, commite ou guarde à parte: ${files}`
+      : `Commitar ou guardar com git stash as mudanças fora de .specs/ e rodar o workflow de novo: ${files}`,
+  )
+  return await fail(`A árvore de trabalho tem mudanças fora de .specs/: ${files}. Nada foi feito.`)
+}
+
 const impl = await run(
-  'Antes de tudo, rode `git status --porcelain` na raiz do repositório. Se alguma linha apontar um arquivo fora de .specs/, ' +
-    'pare sem invocar skill, sem editar e sem commitar: retorne status "dirty_tree", com os arquivos em summary e os demais campos vazios. ' +
-    `Com a árvore limpa fora de .specs/, invoque a skill tlc-implement (via Skill tool) e implemente o plano aprovado em ${planPath}. ` +
+  `Invoque a skill tlc-implement (via Skill tool) e implemente o plano aprovado em ${planPath}. ` +
+    `A etapa anterior deste workflow conferiu a árvore limpa fora de .specs/ em ${tree.head}, na branch ${tree.branch}. ` +
+    'Mudança sem commit, branch de feature ou checks.md que você encontrar agora vêm de uma tentativa anterior desta etapa: ' +
+    'retome a partir deles pela tabela "Resuming work" de references/memory.md da skill, mantendo o que já foi feito. ' +
     'Siga as fases Checks e Build da skill inteiras, até rodar `check_proofs.py <feature>` no HEAD final do build. ' +
     'A fase Verify não é sua: este workflow manda o Verifier e o sub-agente de telas como etapas próprias, logo depois desta, ' +
     'porque aqui você não tem como criar sub-agentes. Não rode verify.md nem verify-screens.md, não escreva verification.md nem screens.md, ' +
@@ -409,13 +448,6 @@ const impl = await run(
 if (!impl) {
   needUser('action', 'Implement', `Rodar o tlc-dev-flow de novo sobre ${planPath}: a etapa Implement não concluiu (${why('implement')}) e nada foi entregue.`)
   return await fail(`A etapa Implement não concluiu (${why('implement')}).`)
-}
-if (impl.status === 'dirty_tree') {
-  needUser('action', 'Implement', `Commitar ou guardar com git stash as mudanças fora de .specs/ e rodar o workflow de novo: ${impl.summary}`)
-  return await fail(
-    `A árvore de trabalho tem mudanças fora de .specs/: ${impl.summary}. Commite ou guarde com git stash e rode o workflow de novo.`,
-    { implement: impl },
-  )
 }
 if (impl.status === 'refused') {
   needUser('decision', 'Implement', `Mudar o plano ${planPath} na tlc-plan: a tlc-implement o recusou.`, {
@@ -486,13 +518,19 @@ const SCREENS_SCHEMA = {
   required: ['round', 'head', 'diverges', 'differs'],
 }
 
+// O que derruba o veredito das telas: validate_verification.py, na cópia da tlc-implement do Dev-OS,
+// mantém o screens.md quando só mudou documentação que nenhum check cita.
+const CODE_CHANGED =
+  'true quando algum commit desta etapa mudou, fora de .specs/, um arquivo que não é documentação (`*.md` ou sob `docs/`) ' +
+  'ou uma documentação que o checks.md da feature cita'
+
 const FIX_SCHEMA = {
   type: 'object',
   properties: {
     closed: { type: 'array', items: { type: 'string' }, description: 'Cada achado fechado, com o commit e o check que agora o prova' },
     checks_added: { type: 'array', items: { type: 'string' }, description: 'Só os IDs dos checks acrescentados em checks.md nesta passada (ex.: "C42"), ou vazio' },
     checks_refixed: { type: 'array', items: { type: 'string' }, description: 'Só os IDs dos checks que já existiam, que o Verifier reprovou e que esta passada corrigiu no teste ou no código (ex.: "C44"), ou vazio' },
-    code_changed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou qualquer arquivo fora de .specs/, inclusive documentação' },
+    code_changed: { type: 'boolean', description: CODE_CHANGED },
     proofs_green: { type: 'boolean', description: 'true quando check_proofs.py saiu com 0 no HEAD final' },
     head: { type: 'string', description: 'SHA curto do HEAD final' },
     summary: { type: 'string' },
@@ -978,7 +1016,7 @@ const fixes = await run(
         checks_added: { type: 'array', items: { type: 'string' }, description: 'Só os IDs dos checks acrescentados em checks.md (ex.: "C42"), ou vazio' },
         rejected: { type: 'array', items: { type: 'string' }, description: 'Itens não aplicados e o motivo, ou vazio' },
         user_decisions: USER_ITEMS_SCHEMA,
-        code_changed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou qualquer arquivo fora de .specs/, inclusive documentação' },
+        code_changed: { type: 'boolean', description: CODE_CHANGED },
         head: { type: 'string', description: 'SHA curto do HEAD final' },
         summary: { type: 'string', description: 'Resumo curto do ciclo de correção' },
       },
@@ -995,9 +1033,9 @@ if (!fixes) {
 }
 
 // ── Etapa 7: Docs Audit ─────────────────────────────────────────────────────
-// Roda antes da Re-verify: validate_verification.py conta como código todo arquivo fora de
-// .specs/ commitado depois do HEAD que as telas julgaram, inclusive documentação. Com a
-// auditoria antes, o round 2 das telas julga o HEAD que já tem os commits dela.
+// Roda antes da Re-verify: a auditoria só deveria mudar documentação, que não derruba o veredito
+// das telas, mas pode tocar um arquivo que o validador conta como código (ver CODE_CHANGED).
+// Com a auditoria antes, o round 2 das telas julga o HEAD que já tem os commits dela.
 phase('Docs Audit')
 
 const docsAudit = await run(
@@ -1033,10 +1071,10 @@ const docsAudit = await run(
       properties: {
         docs_updated: { type: 'array', items: { type: 'string' }, description: 'Arquivos de documentação criados ou atualizados, ou vazio' },
         adrs_created: { type: 'array', items: { type: 'string' }, description: 'ADRs promovidos a partir de achados da auditoria, ou vazio' },
-        committed: { type: 'boolean', description: 'true quando algum commit desta etapa mudou arquivo fora de .specs/' },
+        code_changed: { type: 'boolean', description: CODE_CHANGED },
         summary: { type: 'string', description: 'Resumo da auditoria de documentação' },
       },
-      required: ['docs_updated', 'adrs_created', 'committed', 'summary'],
+      required: ['docs_updated', 'adrs_created', 'code_changed', 'summary'],
     },
   },
 )
@@ -1047,10 +1085,10 @@ if (!docsAudit) {
 
 // ── Etapa 8: Re-verify ──────────────────────────────────────────────────────
 // Um Verifier novo julga só os checks que a PR Fixes acrescentou, no intervalo commitado desde
-// antes dela. As telas têm round 2 quando a PR Fixes ou a Docs Audit commitaram fora de .specs/
+// antes dela. As telas têm round 2 quando a PR Fixes ou a Docs Audit mudaram código (CODE_CHANGED)
 // e o round 2 ainda não rodou; por isso a decisão das telas não depende de a PR Fixes ter concluído.
 const added = fixes?.checks_added ?? []
-const movedBy = [fixes?.code_changed ? 'PR Fixes' : '', docsAudit?.committed ? 'Docs Audit' : ''].filter(Boolean)
+const movedBy = [fixes?.code_changed ? 'PR Fixes' : '', docsAudit?.code_changed ? 'Docs Audit' : ''].filter(Boolean)
 const screensAgain = impl.screens_owed && movedBy.length > 0 && screensRound === 1
 if (added.length || screensAgain) {
   phase('Re-verify')
@@ -1065,7 +1103,7 @@ if (added.length || screensAgain) {
     fixContext: contextoAutorizado('Re-verify', pr.pr_url) + `Ao final, faça push para a branch ${impl.branch}. `,
   })
 } else if (impl.screens_owed && movedBy.length > 0 && screensRound === 2) {
-  log(`⚠️ ${movedBy.join(' e ')} commitou fora de .specs/ depois do round 2 das telas: não há round 3, a revisão das telas vai para o usuário.`)
+  log(`⚠️ ${movedBy.join(' e ')} mudou código depois do round 2 das telas: não há round 3, a revisão das telas vai para o usuário.`)
   telasSemRound(movedBy.join(' e '), 'não há round 3')
 }
 
