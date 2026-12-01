@@ -3,10 +3,10 @@ name: playwright-expert
 description: "Use when writing E2E tests with Playwright, setting up test infrastructure, or debugging flaky browser tests. Invoke to write test scripts, create page objects, configure test fixtures, set up reporters, add CI integration, implement API mocking, or perform visual regression testing. Trigger terms: Playwright, E2E test, end-to-end, browser testing, automation, UI testing, visual testing, Page Object Model, test flakiness."
 license: MIT
 metadata:
-  last_synced: "2026-10-26"
+  last_synced: "2026-12-01"
   local_changes: "Replaced the CI/CD Integrate workflow step with Specific Instructions: get a scenario, run steps via Playwright tools, save and run the test until it passes."
   author: https://github.com/Jeffallan
-  source: "https://github.com/Jeffallan/claude-skills/tree/main/skills/playwright-expert"
+  source: "https://github.com/Jeffallan/claude-skills/tree/main/plugin/skills/playwright-expert"
   company: https://synergetic.solutions
   version: "1.1.0"
   domain: quality
@@ -14,7 +14,7 @@ metadata:
   role: specialist
   scope: testing
   output-format: code
-  related-skills: test-master, react-expert, devops-engineer
+  related-skills: test-master, react-expert, devops-engineer, playwright-recording-processor
 ---
 
 # Playwright Expert

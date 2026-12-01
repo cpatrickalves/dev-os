@@ -170,7 +170,9 @@ check_skill_versions() {
 
 # Each skill with staged changes must raise metadata.version over HEAD's. A
 # skill new to the commit (or moved), deleted, or without a valid version in
-# HEAD has nothing to raise.
+# HEAD has nothing to raise. A third-party skill (metadata.last_synced) may
+# keep its version, because it carries upstream's when upstream has one; it
+# still must not go down.
 check_skill_bumps() {
     local skill_dirs changed dir old new
     skill_dirs=$(git -C "$BASE_DIR" ls-files -- 'skills/*SKILL.md' | sed 's|/SKILL.md$||')
@@ -185,20 +187,40 @@ check_skill_bumps() {
         [ -n "$dir" ] || continue
         old=$(git -C "$BASE_DIR" show "HEAD:$dir/SKILL.md" 2>/dev/null | skill_version | head -1)
         new=$(git -C "$BASE_DIR" show ":$dir/SKILL.md" | skill_version | head -1)
-        require_bump "$dir" metadata.version "$old" "$new"
+        if git -C "$BASE_DIR" show ":$dir/SKILL.md" | is_third_party_skill; then
+            require_bump "$dir" metadata.version "$old" "$new" keep
+        else
+            require_bump "$dir" metadata.version "$old" "$new"
+        fi
     done <<< "$changed"
 }
 
+# True when the SKILL.md on stdin has `metadata.last_synced` in its frontmatter.
+is_third_party_skill() {
+    awk '
+        NR == 1 && /^---[[:space:]]*$/ { fm = 1; next }
+        !fm || /^---[[:space:]]*$/ { exit }
+        /^metadata:[[:space:]]*$/ { inmeta = 1; next }
+        inmeta && /^[^[:space:]]/ { inmeta = 0 }
+        inmeta && /^[[:space:]]+last_synced:/ { found = 1; exit }
+        END { exit !found }
+    '
+}
+
 # Fails unless the staged version ($4) is above HEAD's ($3); both are quoted
-# semver. Nothing to raise when either is not valid semver (new, moved, or
-# invalid in HEAD; an invalid staged one is reported by the format check).
+# semver. With `keep` as $5 an unchanged version passes too. Nothing to raise
+# when either is not valid semver (new, moved, or invalid in HEAD; an invalid
+# staged one is reported by the format check).
 require_bump() {
-    local name=$1 field=$2 old=$3 new=$4
+    local name=$1 field=$2 old=$3 new=$4 keep=${5:-}
     [[ "$old" =~ $semver_re && "$new" =~ $semver_re ]] || return 0
     old=${old//\"/}
     new=${new//\"/}
-    if [ "$old" = "$new" ] || [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+    if [ "$old" = "$new" ]; then
+        [ "$keep" = keep ] && return 0
         fail "$name: changed without a version bump: raise $field above $old"
+    elif [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+        fail "$name: $field went down from $old to $new"
     fi
 }
 

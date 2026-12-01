@@ -33,6 +33,17 @@
 #   yes   changed    no        keep, reported as a conflict
 #   no    yes        no        keep (local-only file)
 #
+# Moved upstream: when the source path is gone from the branch (the repo was
+# reorganized), the skill is looked up by its folder name, `<name>/SKILL.md`,
+# anywhere in the branch. One match is followed: the base still comes from
+# the old path, upstream-now from the new one, and --apply rewrites
+# `metadata.source` to the new path. No match or several is an error to fix
+# by hand in `metadata.source`.
+#
+# Version: when the upstream SKILL.md has `metadata.version`, the local copy
+# takes it; when it has none, the version is Dev-OS's own and --apply reminds
+# you to bump it.
+#
 # Then `metadata.last_synced` is set to today (UTC), even when there are
 # conflicts. A skill with uncommitted changes is refused, so
 # `git checkout -- <skill dir>` always undoes an apply. Nothing is committed.
@@ -74,6 +85,7 @@ declare -a UP_OWNER     # GitHub owner or gist user
 declare -a UP_REPO      # GitHub repo or gist id
 declare -a UP_REF       # GitHub branch (empty for gists)
 declare -a UP_PATH      # path inside the repo, or the gist #file- anchor
+declare -a UP_MOVED     # new path inside the repo when the skill moved upstream
 declare -a UP_BASE      # upstream commit/revision at last_synced
 declare -a UP_HEAD      # upstream commit/revision now
 declare -a UP_PENDING   # number of upstream changes after the base
@@ -111,19 +123,19 @@ get_metadata_value() {
     ' "$file"
 }
 
-# Set `metadata.last_synced` in a SKILL.md frontmatter, keeping indentation.
-set_last_synced() {
-    local file=$1 date=$2
+# Set `metadata.<key>` (an existing key) in a SKILL.md frontmatter to the
+# quoted value, keeping indentation.
+set_metadata_value() {
+    local file=$1 key=$2 value=$3
     local tmp
     tmp="$(mktemp)"
-    awk -v date="$date" '
+    awk -v key="$key" -v value="$value" '
         NR == 1 && $0 == "---" { fm = 1; print; next }
         fm && $0 == "---" { fm = 0 }
         fm && /^metadata:[[:space:]]*$/ { inmeta = 1; print; next }
         fm && inmeta && /^[^[:space:]]/ { inmeta = 0 }
-        fm && inmeta && /^[[:space:]]+last_synced:/ {
-            match($0, /^[[:space:]]+/)
-            print substr($0, 1, RLENGTH) "last_synced: \"" date "\""
+        fm && inmeta && match($0, /^[[:space:]]+/) && index(substr($0, RLENGTH + 1), key ":") == 1 {
+            print substr($0, 1, RLENGTH) key ": \"" value "\""
             next
         }
         { print }
@@ -192,7 +204,37 @@ load_skills() {
 # Upstream Status
 # -----------------------------------------------------------------------------
 
-# Sets BASE, HEAD, PENDING and LATEST for skill $1. Returns 1 on API errors.
+# Sets MOVED to the directory of the only `<basename of the source path>/SKILL.md`
+# on the branch of skill $1. Returns 1 when there is none or more than one.
+find_moved_path() {
+    local i=$1
+    local name="${SKILL_NAMES[$i]}"
+    local old="${UP_PATH[$i]}"
+    local paths
+    paths="$(gh api "repos/${UP_OWNER[$i]}/${UP_REPO[$i]}/git/trees/${UP_REF[$i]}?recursive=1" \
+        --jq '(if .truncated then "TRUNCATED" else empty end),
+              (.tree[] | select(.type == "blob") | .path)')" || return 1
+    if [[ "$paths" == TRUNCATED* ]]; then
+        print_error "$name: upstream path $old is gone and the repo is too large to search; fix metadata.source"
+        return 1
+    fi
+
+    local hits count
+    hits="$(printf '%s\n' "$paths" | awk -v s="/${old##*/}/SKILL.md" '
+        { p = "/" $0; n = length(p) - length(s) + 1
+          if (n >= 1 && substr(p, n) == s) print substr($0, 1, length($0) - 9) }')"
+    count=0
+    [[ -n "$hits" ]] && count="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
+    if [[ "$count" -ne 1 ]]; then
+        print_error "$name: upstream path $old is gone from ${UP_REF[$i]} and $count folder(s) named ${old##*/} have a SKILL.md; fix metadata.source"
+        [[ -n "$hits" ]] && printf '%s\n' "$hits" | sed 's/^/    - /'
+        return 1
+    fi
+    MOVED="$hits"
+}
+
+# Sets BASE, HEAD, PENDING, LATEST and MOVED for skill $1. Returns 1 on API
+# errors, or when the skill moved upstream and the new path is not clear.
 resolve_github() {
     local i=$1
     local boundary="${SKILL_SYNCED[$i]}T23:59:59Z"
@@ -205,6 +247,19 @@ resolve_github() {
     local dates
     dates="$(gh api "${args[@]}" -f per_page=100 -f "since=$boundary" --paginate \
         --jq '.[].commit.committer.date')" || return 1
+
+    # The newest commit on the path can be the one that moved it away.
+    local repo="repos/${UP_OWNER[$i]}/${UP_REPO[$i]}"
+    if [[ -n "$HEAD" && "$HEAD" != "$BASE" && -n "${UP_PATH[$i]}" ]] \
+        && ! gh api "$repo/git/trees/${UP_REF[$i]}:${UP_PATH[$i]}" --silent 2>/dev/null; then
+        find_moved_path "$i" || return 1
+        args=(-X GET "$repo/commits" -f "sha=${UP_REF[$i]}" -f "path=$MOVED")
+        HEAD="$(gh api "${args[@]}" -f per_page=1 --jq '.[0].sha // empty')" || return 1
+        local moved_dates
+        moved_dates="$(gh api "${args[@]}" -f per_page=100 -f "since=$boundary" --paginate \
+            --jq '.[].commit.committer.date')" || return 1
+        dates="$(printf '%s\n%s\n' "$dates" "$moved_dates" | sed '/^$/d' | sort -ru)"
+    fi
     PENDING=0
     LATEST=""
     if [[ -n "$dates" ]]; then
@@ -239,7 +294,7 @@ resolve_gist() {
 resolve_upstream() {
     local i=$1
     local name="${SKILL_NAMES[$i]}"
-    HEAD="" BASE="" PENDING=0 LATEST=""
+    HEAD="" BASE="" PENDING=0 LATEST="" MOVED=""
 
     print_verbose "$name: resolving ${UP_KIND[$i]} upstream"
     if ! "resolve_${UP_KIND[$i]}" "$i"; then
@@ -267,6 +322,7 @@ check_upstreams() {
         fi
         UP_BASE[$i]="$BASE"
         UP_HEAD[$i]="$HEAD"
+        UP_MOVED[$i]="$MOVED"
         UP_PENDING[$i]="$PENDING"
         UP_LATEST[$i]="${LATEST%%T*}"
         if [[ "${UP_ERROR[$i]}" == "false" && "$BASE" != "$HEAD" ]]; then
@@ -286,6 +342,7 @@ print_status_table() {
             status="up to date"
         else
             status="${UP_PENDING[$i]} change(s), latest ${UP_LATEST[$i]}"
+            [[ -n "${UP_MOVED[$i]}" ]] && status="$status, moved to ${UP_MOVED[$i]}"
         fi
         printf "  %-24s %-12s %s\n" "${SKILL_NAMES[$i]}" "${SKILL_SYNCED[$i]}" "$status"
     done
@@ -295,12 +352,14 @@ print_status_table() {
 # Upstream Snapshots
 # -----------------------------------------------------------------------------
 
-# Write the upstream skill files of skill $1 at commit/revision $2 into $3.
+# Write the upstream skill files of skill $1 at commit/revision $2 into $3,
+# read from path $4 (default: the source path).
 fetch_github() {
     local i=$1 sha=$2 dest=$3
+    local path="${4:-${UP_PATH[$i]}}"
     local repo="repos/${UP_OWNER[$i]}/${UP_REPO[$i]}"
     local treeish="$sha"
-    [[ -n "${UP_PATH[$i]}" ]] && treeish="$sha:${UP_PATH[$i]}"
+    [[ -n "$path" ]] && treeish="$sha:$path"
 
     local entries
     entries="$(gh api "$repo/git/trees/$treeish?recursive=1" \
@@ -351,7 +410,7 @@ fetch_snapshots() {
     mkdir -p "$tmp/base" "$tmp/upstream"
     print_verbose "${SKILL_NAMES[$i]}: fetching ${UP_BASE[$i]:0:7} and ${UP_HEAD[$i]:0:7}"
     "fetch_${UP_KIND[$i]}" "$i" "${UP_BASE[$i]}" "$tmp/base" || return 1
-    "fetch_${UP_KIND[$i]}" "$i" "${UP_HEAD[$i]}" "$tmp/upstream" || return 1
+    "fetch_${UP_KIND[$i]}" "$i" "${UP_HEAD[$i]}" "$tmp/upstream" "${UP_MOVED[$i]}" || return 1
 }
 
 # -----------------------------------------------------------------------------
@@ -441,8 +500,24 @@ apply_one() {
                 (cd "$dir" && find . -type f); } | sed 's|^\./||' | sort -u )
 
     find "$dir" -mindepth 1 -type d -empty -delete
-    set_last_synced "$dir/SKILL.md" "$TODAY"
+    set_metadata_value "$dir/SKILL.md" last_synced "$TODAY"
     print_success "$name: last_synced set to $TODAY"
+    if [[ -n "${UP_MOVED[$i]}" ]]; then
+        local src="https://github.com/${UP_OWNER[$i]}/${UP_REPO[$i]}/tree/${UP_REF[$i]}/${UP_MOVED[$i]}"
+        set_metadata_value "$dir/SKILL.md" source "$src"
+        print_success "$name: moved upstream, source set to $src"
+    fi
+
+    local up_version
+    up_version="$(get_metadata_value "$upstream/SKILL.md" version)"
+    if [[ -z "$up_version" ]]; then
+        print_status "  Upstream has no version: bump metadata.version of the local copy"
+    elif grep -q '^<<<<<<< local' "$dir/SKILL.md"; then
+        print_status "  After resolving the conflict, set metadata.version to upstream's $up_version"
+    else
+        set_metadata_value "$dir/SKILL.md" version "$up_version"
+        print_success "$name: version set to upstream's $up_version"
+    fi
 
     local changes="${SKILL_CHANGES[$i]}"
     if [[ -n "$changes" && "$changes" != "None." ]]; then
