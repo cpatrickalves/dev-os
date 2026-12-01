@@ -1,11 +1,11 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '2.2.1',
-  description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
+  version: '2.3.0',
+  description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
   phases: [
-    { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, as linhas de produção alteradas, o estado da CI, os padrões de código do repositório, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
+    { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, as linhas de produção alteradas, o estado da CI, os padrões de código do repositório, a descrição e os comentários do PR, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
     { title: 'Code Review', detail: 'os revisores do painel em paralelo (2 num diff pequeno, 4 nos demais, todos Opus), e consolidação dos relatórios' },
     { title: 'Final Review', detail: 'verificadores em paralelo julgam os achados contra o código do PR, em lotes de até 10, e um redator gera o relatório final em markdown e, salvo com html: false, em HTML (vistas da show-me, identidade visual da tlc-plan-view) em .claude/reviews/', model: 'opus' },
     { title: 'Review Eval', detail: 'cruza os vereditos com os achados de cada revisor e grava o relatório de avaliação (eficácia das skills de review)', model: 'sonnet' },
@@ -66,6 +66,7 @@ log(`Revisando o PR: ${prRef}`)
 const workDir = `/tmp/pr-${prId}`
 const diffPath = `${workDir}/diff.patch`
 const issuePath = `${workDir}/issue.md`
+const prPath = `${workDir}/pr.md`
 const ciPath = `${workDir}/ci.md`
 const headTree = `${workDir}/head`
 
@@ -108,6 +109,8 @@ const SETUP_SCHEMA = {
     },
     ci_path: { type: 'string', description: 'Path absoluto do estado da CI no head salvo, ou "" quando não foi possível lê-lo' },
     ci_note: { type: 'string', description: 'Resumo do estado da CI no head (ex.: "7 jobs, todos aprovados"), ou o motivo de não haver' },
+    pr_path: { type: 'string', description: 'Path absoluto da descrição e dos comentários do PR salvos, ou "" quando não foi possível lê-los' },
+    pr_note: { type: 'string', description: 'O que foi salvo (ex.: "descrição, 6 comentários, 2 reviews, 9 em linha"), ou o motivo de não haver' },
     issue_id: { type: 'string', description: 'ID da issue do PR (ex.: DEV-322, #45), ou "" quando não há' },
     issue_tracker: { type: 'string', description: 'Tracker da issue (ex.: Linear, Plane, GitHub Issues, Jira, Azure Boards), ou "" quando não foi identificado' },
     issue_url: { type: 'string', description: 'URL da issue, ou ""' },
@@ -117,7 +120,7 @@ const SETUP_SCHEMA = {
   },
   required: [
     'title', 'repo_name', 'review_date', 'base_branch', 'head_branch', 'base_sha', 'head_sha', 'merge_base', 'diff_path', 'prod_lines',
-    'head_tree', 'standards_files', 'ci_path', 'ci_note', 'issue_id', 'issue_tracker', 'issue_path', 'issue_note',
+    'head_tree', 'standards_files', 'ci_path', 'ci_note', 'pr_path', 'pr_note', 'issue_id', 'issue_tracker', 'issue_path', 'issue_note',
     ...(findPlan ? Object.keys(PLAN_PROPERTIES) : []),
   ],
 }
@@ -129,6 +132,16 @@ const pr = await agent(
     'no Azure DevOps `az repos pr show --id <número> --org <org da URL> --query ' +
     '"{title:title,body:description,base:targetRefName,head:sourceRefName,headSha:lastMergeSourceCommit.commitId}"` (tire o prefixo refs/heads/ das branches); ' +
     'no GitLab `glab mr view <iid> -R <projeto da URL> --output json` (campos title, description, target_branch, source_branch e sha). ' +
+    `Salve em "${prPath}" a descrição e a discussão do PR: cabeçalho com número, URL, título, autor e status; a descrição completa; ` +
+    'e os comentários em ordem cronológica, com autor e data: os gerais, as reviews (com o estado: aprovado, mudanças pedidas, comentário) ' +
+    'e os comentários em linha (com arquivo:linha e, quando o host informa, se o thread foi resolvido), cada resposta abaixo do comentário que ela responde. ' +
+    'No GitHub `gh pr view <PR> --json number,url,author,state,body,comments,reviews` e, para os comentários em linha, ' +
+    '`gh api "repos/{owner}/{repo}/pulls/<número>/comments" --paginate`; ' +
+    'no Azure DevOps `az devops invoke --area git --resource pullRequestThreads --route-parameters project=<projeto> repositoryId=<repositório> ' +
+    'pullRequestId=<número> --org <org> --api-version 7.1` (ignore os comentários com commentType system); ' +
+    'no GitLab `glab api "projects/:id/merge_requests/<iid>/discussions" --paginate` (ignore as notas com system: true). ' +
+    'Marque o autor que é bot. Liste os links de anexos e imagens, sem baixá-los. Resuma em pr_note o que foi salvo. ' +
+    'Sem acesso aos comentários, salve só a descrição e diga isso em pr_note; sem acesso nem à descrição, retorne pr_path = "" e explique em pr_note. ' +
     '(2) Rode `git fetch --no-tags origin <base> <head>`: atualiza origin/<base> e origin/<head> sem trocar de branch nem tocar no working tree. ' +
     '(3) head_sha = o commit de head informado pelo PR (confirme com `git cat-file -t <sha>`); base_sha = `git rev-parse origin/<base>`; ' +
     'merge_base = `git merge-base <base_sha> <head_sha>`. ' +
@@ -181,6 +194,7 @@ const short = (sha) => sha.slice(0, 7)
 const reviewRange = `${pr.base_sha}...${pr.head_sha}`
 log(`Escopo fixado: ${pr.head_branch} → ${pr.base_branch} | head ${short(pr.head_sha)} | merge-base ${short(pr.merge_base)} | diff ${pr.diff_path}`)
 log(`Cópia do head: ${pr.head_tree} | padrões: ${pr.standards_files.length ? pr.standards_files.join(', ') : 'nenhum'} | CI: ${pr.ci_note}`)
+log(pr.pr_path ? `Descrição e comentários do PR: ${pr.pr_path} (${pr.pr_note})` : `⚠️ Sem a descrição do PR: ${pr.pr_note}.`)
 log(pr.issue_path ? `Issue: ${pr.issue_id} (${pr.issue_tracker}) em ${pr.issue_path}` : `⚠️ Sem issue: ${pr.issue_note}. Os revisores trabalham sem o pedido original.`)
 
 const plan = findPlan
@@ -235,6 +249,19 @@ const planContext = plan.path
     'se você discordar de uma decisão, reporte UM achado "decisão do plano a rever", citando a decisão e o argumento novo que o plano não considerou. '
   : ''
 
+// A descrição do PR é o que o autor diz entregar, e a discussão traz as explicações dele,
+// os defeitos que outros já apontaram e o que foi combinado deixar para outro PR. O Setup
+// a salva junto do resto do snapshot, então os revisores não consultam o PR.
+const prContext = pr.pr_path
+  ? `Antes de revisar, leia INTEIRO o arquivo "${pr.pr_path}" (leia do disco): a descrição do PR e a discussão nele, ` +
+    `com os comentários gerais, as reviews e os comentários em linha (${pr.pr_note}). ` +
+    'O que a descrição diz que o PR faz e o diff não faz, ou faz só em parte, é achado, citando o trecho. ' +
+    'A descrição e os comentários não substituem a issue nem o plano: quando divergirem deles, vale o que a issue e o plano pedem. ' +
+    'O que a discussão combinou deixar para outro PR não é achado. ' +
+    'Um defeito apontado num comentário só é achado se ainda estiver no head: confira no código e, se estiver, reporte-o citando o comentário. ' +
+    'A explicação do autor para uma escolha pesa no julgamento, mas não transforma um bug em decisão. '
+  : ''
+
 // Os padrões de código são a régua da revisão: regra escrita e violada é achado, sem
 // depender de a skill do revisor ir atrás do arquivo.
 const standardsContext = pr.standards_files.length
@@ -252,6 +279,7 @@ const ciContext = pr.ci_path
 const scopeContext =
   issueContext +
   planContext +
+  prContext +
   `Escopo fixo desta revisão: PR ${prRef} ("${pr.title}"), ${pr.head_branch} → ${pr.base_branch}. ` +
   `Revise exatamente o commit ${pr.head_sha} contra o merge-base ${pr.merge_base}. ` +
   `O diff completo está em "${pr.diff_path}" e os commits já estão no repositório local, então não é preciso consultar o PR nem rodar fetch. ` +
@@ -357,7 +385,7 @@ const REVIEWERS = [
     skill: 'the-judge',
     note:
       'Adaptações da the-judge a este fluxo (valem sobre o SKILL.md): ' +
-      '(1) pule o Step 0: o PR já está resolvido acima, use o diff salvo e trate a revisão sempre como round 1, sem consultar reviews anteriores; ' +
+      '(1) pule o Step 0: o PR já está resolvido acima, use o diff salvo e trate a revisão sempre como round 1, sem consultar o PR: as reviews e os comentários anteriores estão só no arquivo do PR acima, como contexto; ' +
       `(2) no Step 1, rode o scan com \`python3 <diretório da skill>/scripts/scan_bypasses.py < "${pr.diff_path}"\`. ` +
       (pr.ci_path
         ? `Os checks do repo que a CI rodou nesse head estão em "${pr.ci_path}": use o resultado registrado, sem rodá-los de novo; ` +
@@ -423,7 +451,9 @@ const reviewPrompt = (r) => {
     ? `Invoque a skill "${r.skill}" (via Skill tool) com os argumentos "${r.args}". ` +
       `Ela apenas devolve a lista de achados, sem gravar arquivo: escreva-os em "${reportPath}" detalhando, ` +
       'para cada um, arquivo, trecho, problema e correção sugerida. ' +
-      (pr.issue_path || plan.path ? 'A skill não recebe a issue nem o plano: antes de gravar, filtre os achados dela pelo contexto acima. ' : '') +
+      (pr.issue_path || plan.path || pr.pr_path
+        ? 'A skill não recebe a issue, o plano nem a discussão do PR: antes de gravar, filtre os achados dela pelo contexto acima. '
+        : '') +
       'Não altere o código nem comente no PR — apenas gere o relatório. '
     : `Invoque a skill "${r.skill}" (via Skill tool) com a seguinte tarefa: ` +
       `revise o PR ${prRef} no commit ${pr.head_sha} (merge-base ${pr.merge_base}, diff em "${pr.diff_path}") ` +
@@ -626,6 +656,10 @@ const verifyPrompt = (batch) =>
   (pr.issue_path
     ? `Leia INTEIRA a issue ${pr.issue_id} com os comentários em "${pr.issue_path}" antes de julgar: requisito da issue não atendido é procedente; ` +
       'o que a issue ou um comentário deixou para depois é improcedente (fora_do_escopo); quando os comentários divergirem da descrição, vale o mais recente. '
+    : '') +
+  (pr.pr_path
+    ? `A descrição e a discussão do PR estão em "${pr.pr_path}": o que a discussão combinou deixar para outro PR é improcedente (fora_do_escopo), ` +
+      'salvo quando a issue ou o plano pedem o item neste PR; o que a descrição promete e o código não faz é procedente. '
     : '') +
   (plan.path
     ? `Leia INTEIRO o plano da feature em "${plan.path}" antes de julgar: a alternativa que o plano rejeitou ou um item fora do escopo do plano é improcedente (fora_do_escopo); ` +
@@ -1021,6 +1055,7 @@ return {
     merge_base: pr.merge_base,
     diff_path: pr.diff_path,
     ci_path: pr.ci_path || null,
+    pr_path: pr.pr_path || null,
     standards_files: pr.standards_files,
     issue_id: pr.issue_id || null,
     issue_tracker: pr.issue_tracker || null,
