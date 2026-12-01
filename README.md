@@ -97,7 +97,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `/explainer-graphic` | Create visual infographics using real-world analogies |
 | `knowledge-distiller` | Distill transcripts, articles, or notes into a PT-BR knowledge document |
 | `/talk-digest` | Turn an automatic talk transcript into a short, critical PT-BR record for later reference |
-| `/show-me` **global** | Explain the current topic visually with diagrams, code-shape sketches, and HTML |
+| `/show-me` **global** | Explain the current topic visually with diagrams, code-shape sketches, and HTML; agents can invoke it too (the `code-review-flow` report writer does) |
 
 #### `productivity/` — writing, diagrams, and everyday tools
 
@@ -182,7 +182,7 @@ Each script carries `version: 'X.Y.Z'` in its `meta`, raised by every commit tha
 
 `dev-flow`, `tlc-dev-flow` and `tlc-spec-lean-workflow` run `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; each takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
 
-The final report's HTML uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
+The final report's HTML explains each high and medium finding with a `show-me` view, uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed; `html: false` in `args` skips the page, and `tlc-spec-lean-workflow` passes it. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
 
 ### Output Styles
 

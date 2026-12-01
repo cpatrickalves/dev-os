@@ -1,23 +1,24 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '2.1.0',
+  version: '2.2.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
-    'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
+    'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
   phases: [
     { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, as linhas de produção alteradas, o estado da CI, os padrões de código do repositório, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
     { title: 'Code Review', detail: 'os revisores do painel em paralelo (2 num diff pequeno, 4 nos demais, todos Opus), e consolidação dos relatórios' },
-    { title: 'Final Review', detail: 'verificadores em paralelo julgam os achados contra o código do PR, em lotes de até 10, e um redator gera o relatório final em markdown + HTML (identidade visual da tlc-plan-view) em .claude/reviews/', model: 'opus' },
+    { title: 'Final Review', detail: 'verificadores em paralelo julgam os achados contra o código do PR, em lotes de até 10, e um redator gera o relatório final em markdown e, salvo com html: false, em HTML (vistas da show-me, identidade visual da tlc-plan-view) em .claude/reviews/', model: 'opus' },
     { title: 'Review Eval', detail: 'cruza os vereditos com os achados de cada revisor e grava o relatório de avaliação (eficácia das skills de review)', model: 'sonnet' },
   ],
 }
 
-// O input é o PR a ser revisado: string com a URL/número, ou {pr, issue?, plan?, tier?, called_by?}.
+// O input é o PR a ser revisado: string com a URL/número, ou {pr, issue?, plan?, tier?, html?, called_by?}.
 // - issue: ID da issue do PR (ex.: "DEV-322", "#45"). Sem ele, o Setup procura no PR.
 // - plan: path do plano da feature, "auto" (o padrão) para procurar em .specs/features/*/plan.md
 //   (tlc-plan), ou "none" para revisar sem plano.
 // - tier: "auto" (o padrão) escolhe o painel pelas linhas de produção alteradas; "full" força os
 //   4 revisores; "small" força os 2 do painel pequeno.
+// - html: false dispensa a versão HTML do relatório final, para o chamador que só usa o markdown.
 // - called_by: nome do workflow que chamou este, registrado no relatório de avaliação.
 // O dev-flow e o tlc-dev-flow chamam este workflow com workflow(). O aninhamento
 // só vai até um nível, então este script não pode chamar workflow().
@@ -36,6 +37,7 @@ const tierArg = String(input.tier ?? 'auto').trim().toLowerCase() || 'auto'
 if (!TIERS.includes(tierArg)) {
   throw new Error(`tier inválido em args: "${input.tier}". Use ${TIERS.map((t) => `"${t}"`).join(', ')}.`)
 }
+const wantHtml = !(input.html === false || String(input.html).trim().toLowerCase() === 'false')
 const workflowName = input.called_by ? `code-review-flow (chamado pelo ${input.called_by})` : 'code-review-flow'
 
 // Sufixo dos relatórios: número do PR — Azure DevOps (.../pullrequest/1234),
@@ -738,6 +740,11 @@ h3 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .sev.alta { color: var(--danger); } .sev.media { color: var(--warning); } .sev.baixa { color: var(--muted-foreground); }
 .fix { background: var(--accent-soft); border: 1.5px dashed var(--accent-ink); padding: 10px 14px; margin-top: 10px; font-size: 15px; }
 .fix > strong:first-child { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); display: block; margin-bottom: 4px; }
+figure.view { margin: 10px 0; padding: 10px 14px; background: var(--card); border: 1.5px dashed var(--box-line); }
+figure.view figcaption { font-size: 14px; font-weight: 500; margin: 0 0 8px; }
+figure.view pre { border: 0; padding: 0; margin: 0; background: none; }
+figure.view pre.mermaid { text-align: center; }
+.add { color: light-dark(#116329, #7ee2a8); } .del { color: var(--danger); }
 .attention { border: 1.5px solid var(--warning); border-left-width: 5px; background: var(--card); padding: 12px 16px; margin: 0 0 14px; }
 .attention > strong:first-child { color: var(--warning); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; background: var(--card); }
@@ -751,16 +758,35 @@ const REPORT_MARKUP =
   '<section class="summary"><h2>Resumo</h2><p>…</p><div class="tiles"><div class="tile"><b>7</b><span>a corrigir</span></div>…</div></section>\n' +
   '<section><h2>Itens a corrigir</h2>\n' +
   '  <article class="finding" id="f01"><header><span class="sev alta">Alta</span><span class="id">F01</span><h3>Título</h3><code class="file">src/x.py:42</code></header>\n' +
-  '    <p>O problema.</p><pre><code>trecho</code></pre><div class="fix"><strong>Correção</strong>O que mudar.</div></article>\n' +
+  '    <p>O problema.</p><pre><code>trecho</code></pre>\n' +
+  '    <figure class="view"><figcaption>O que a vista mostra, em uma frase.</figcaption><pre><span class="del">- linha de hoje</span>\n<span class="add">+ linha corrigida</span></pre></figure>\n' +
+  '    <div class="fix"><strong>Correção</strong>O que mudar.</div></article>\n' +
   '</section>\n' +
   '<section><h2>Perguntas para o usuário</h2><div class="attention"><strong>F03: o que decidir</strong><p>caso concreto</p><p>recomendação</p></div></section>\n' +
-  '</main>'
+  '</main>\n' +
+  '<!-- só quando a página tem pre.mermaid -->\n' +
+  '<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral", fontFamily: "Outfit, ui-sans-serif, system-ui, sans-serif" });</script>'
 // As fontes ficam embutidas quando a tlc-plan-view está instalada; sem ela, a página usa a pilha de fallback.
 const htmlPath = `${reviewDir}/pr-review-${prId}.html`
 const embedFontsCmd =
   'for d in .claude/skills ~/.claude/skills; do f="$d/tlc-plan-view/assets/fonts"; [ -f "$f/outfit-variable-latin.woff2" ] && ' +
   `F="$f" node -e 'const fs=require("fs");const p=process.argv[1];const face=(n,f,w)=>"@font-face{font-family:\\""+n+"\\";src:url(data:font/woff2;base64,"+fs.readFileSync(process.env.F+"/"+f).toString("base64")+") format(\\"woff2\\");font-weight:"+w+";font-display:swap}";` +
   `fs.writeFileSync(p,fs.readFileSync(p,"utf8").replace("/*FONTS*/",()=>face("Outfit","outfit-variable-latin.woff2","100 900")+face("Martian Mono","martian-mono-variable-latin.woff2","100 800")))' "${htmlPath}" && break; done`
+
+const htmlTask =
+  `Em seguida grave a versão HTML em "${htmlPath}": um arquivo só, com as mesmas seções do markdown, para quem vai ler e não viu o código. ` +
+  'Invoque a skill "show-me" (via Skill tool) e, para cada item a corrigir de severidade alta ou média, escolha com ela a menor vista que mostra o defeito e a correção ' +
+  '(diff do antes e depois, árvore de chamadas, pseudocódigo ou Mermaid), tirada do código real: ' +
+  `leia o trecho na cópia do head em "${pr.head_tree}" antes de desenhar. ` +
+  'Um item de severidade baixa ganha vista só quando duas frases não bastam. Sem a skill disponível, escolha você a vista, pelos mesmos tipos. ' +
+  'Da skill valem as vistas; o passo dela de gravar e abrir um arquivo HTML fica de fora, porque a página é esta. ' +
+  'Cada vista vai num `figure.view`, com a legenda antes: texto e diff em `<pre>` (linhas de diff em `span.add` e `span.del`), Mermaid em `<pre class="mermaid">`. ' +
+  'O Mermaid é o único recurso que a página carrega da rede, e só quando ela tem um diagrama. ' +
+  'O arquivo é: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>…</title><style>/*FONTS*/` ' +
+  'seguido do CSS do bloco REPORT_CSS abaixo, copiado como está, `</style></head><body>`, o corpo no formato do bloco REPORT_MARKUP abaixo e `</body></html>`. ' +
+  'O corpo usa só as classes do REPORT_MARKUP: um `article.finding` por item a corrigir, com a severidade em `.sev`, o trecho de código em `<pre><code>` e a correção em `.fix`; ' +
+  '`.attention` para cada decisão a rever, pergunta e não verificável; uma tabela para os pré-existentes. Escape `<` e `&` no texto. ' +
+  `Depois de gravar, embuta as fontes com este comando, copiado como está: \`${embedFontsCmd}\`. `
 
 // O redator não julga: recebe os vereditos prontos e escreve os dois arquivos.
 const verdictById = new Map(verdicts.map((v) => [normId(v.id), v]))
@@ -796,26 +822,23 @@ const written =
           '(6) "Pré-existentes (fora deste PR)": a seção "Pré-existentes" do relatório consolidado, copiada. ' +
           'Omita a seção que ficar vazia. Os achados improcedentes ficam fora do relatório. ' +
           `Se o git não ignora "${reviewDir}/" (git check-ignore -q ${reviewDir}/x falha), acrescente a linha "${reviewDir}/" ao arquivo indicado por git rev-parse --git-path info/exclude, que vale só neste clone. ` +
-          `Em seguida grave a versão HTML em "${htmlPath}", um arquivo só, sem recurso externo, com as mesmas seções e o mesmo conteúdo do markdown. ` +
-          'O arquivo é: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>…</title><style>/*FONTS*/` ' +
-          'seguido do CSS do bloco REPORT_CSS abaixo, copiado como está, `</style></head><body>`, o corpo no formato do bloco REPORT_MARKUP abaixo e `</body></html>`. ' +
-          'O corpo usa só as classes do REPORT_MARKUP: um `article.finding` por item a corrigir, com a severidade em `.sev`, o trecho de código em `<pre><code>` e a correção em `.fix`; ' +
-          '`.attention` para cada decisão a rever, pergunta e não verificável; uma tabela para os pré-existentes. Escape `<` e `&` no texto. ' +
-          `Depois de gravar, embuta as fontes com este comando, copiado como está: \`${embedFontsCmd}\`. ` +
-          'Este workflow não altera o PR: nenhum commit, push ou comentário — apenas os dois arquivos de relatório. ' +
-          'Retorne os dois paths e, em summary, quantos achados são procedentes, improcedentes e não verificáveis, e os itens de severidade alta.\n\n' +
+          (wantHtml ? htmlTask : '') +
+          'Este workflow não altera o PR: nenhum commit, push ou comentário — apenas o relatório. ' +
+          'Retorne os paths e, em summary, quantos achados são procedentes, improcedentes e não verificáveis, e os itens de severidade alta.\n\n' +
           JSON.stringify({ findings: judgedRows, user_questions: userQuestions }, null, 1) +
-          `\n\nREPORT_CSS:\n${REPORT_CSS}\nREPORT_MARKUP:\n${REPORT_MARKUP}`,
+          (wantHtml ? `\n\nREPORT_CSS:\n${REPORT_CSS}\nREPORT_MARKUP:\n${REPORT_MARKUP}` : ''),
         {
           label: 'final-report',
           phase: 'Final Review',
-          model: 'sonnet',
+          // A página explica cada achado com uma vista tirada do código, e uma vista errada engana
+          // mais do que nenhuma: com HTML, o redator é Opus. Só o markdown é montagem, e fica com Sonnet.
+          model: wantHtml ? 'opus' : 'sonnet',
           effort: 'medium',
           schema: {
             type: 'object',
             properties: {
               markdown_path: { type: 'string', description: 'Path do relatório final em markdown em .claude/reviews/' },
-              html_path: { type: 'string', description: 'Path da versão HTML do relatório' },
+              html_path: { type: 'string', description: 'Path da versão HTML do relatório, quando pedida' },
               summary: { type: 'string', description: 'Resumo do julgamento dos achados (procedentes vs. descartados)' },
             },
             required: ['markdown_path', 'summary'],
@@ -823,7 +846,6 @@ const written =
         },
       )
     : null
-
 // O mesmo formato que os chamadores liam do agente único da Final Review até a 1.3.0.
 // Sem verificador concluído, final_review é null, e os chamadores julgam o consolidado.
 const finalReview = verified.length || !findings.length

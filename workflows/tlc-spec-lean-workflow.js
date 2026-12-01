@@ -1,6 +1,6 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '1.1.0',
+  version: '1.2.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean (linha **Approved**), com o request.md ao lado, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
@@ -273,7 +273,6 @@ const buildReport = (result, d) => {
     ...(review
       ? [
           `- Relatório final do code review: ${review.final_review?.markdown_path || 'a Final Review não concluiu'}`,
-          `- HTML: ${review.final_review?.html_path || 'n/d'}`,
           `- Relatório consolidado: ${review.consolidated_report || 'n/d'}`,
           `- Avaliação dos revisores: ${review.reviewers_evaluation || 'n/d'}`,
           '',
@@ -832,12 +831,13 @@ if (pr.draft) needUser('action', 'PR', `Tirar o PR ${pr.pr_url} do draft: a revi
 
 // ── Etapa 5: Code Review ────────────────────────────────────────────────────
 // O plano vai direto para o code-review-flow, sem a busca "auto": o path já é conhecido.
+// Sem a versão HTML do relatório: aqui quem lê o relatório final é a etapa PR Fixes, pelo markdown.
 phase('Code Review')
 
 let codeReview = null
 let reviewError = 'não devolveu resultado'
 try {
-  codeReview = await workflow('code-review-flow', { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, called_by: WORKFLOW })
+  codeReview = await workflow('code-review-flow', { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, html: false, called_by: WORKFLOW })
 } catch (err) {
   reviewError = String(err?.message ?? err)
 }
