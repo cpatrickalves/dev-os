@@ -1,14 +1,14 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '1.3.0',
+  version: '2.0.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
   phases: [
     { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, as linhas de produção alteradas, o estado da CI, os padrões de código do repositório, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
-    { title: 'Code Review', detail: 'os revisores do painel em paralelo (2 num diff pequeno, 4 nos demais, todos Opus), consolidação dos relatórios e relatório de avaliação dos revisores' },
-    { title: 'Final Review', detail: 'verifica cada achado contra o código do PR e gera o relatório final em markdown + HTML (html-anything) em .claude/reviews/', model: 'opus' },
-    { title: 'Review Eval', detail: 'cruza os vereditos com os achados de cada revisor e fecha o relatório de avaliação (eficácia das skills de review)', model: 'sonnet' },
+    { title: 'Code Review', detail: 'os revisores do painel em paralelo (2 num diff pequeno, 4 nos demais, todos Opus), e consolidação dos relatórios' },
+    { title: 'Final Review', detail: 'verificadores em paralelo julgam os achados contra o código do PR, em lotes de até 10, e um redator gera o relatório final em markdown + HTML (html-anything) em .claude/reviews/', model: 'opus' },
+    { title: 'Review Eval', detail: 'cruza os vereditos com os achados de cada revisor e grava o relatório de avaliação (eficácia das skills de review)', model: 'sonnet' },
   ],
 }
 
@@ -89,6 +89,8 @@ const SETUP_SCHEMA = {
   type: 'object',
   properties: {
     title: { type: 'string', description: 'Título do PR' },
+    repo_name: { type: 'string', description: 'Último segmento de `git remote get-url origin`, sem ".git"' },
+    review_date: { type: 'string', description: 'Saída de `date +%Y-%m-%d`' },
     base_branch: { type: 'string', description: 'Branch alvo, sem refs/heads/' },
     head_branch: { type: 'string', description: 'Branch de origem, sem refs/heads/' },
     base_sha: { type: 'string', description: 'SHA completo de origin/<base_branch>' },
@@ -112,7 +114,7 @@ const SETUP_SCHEMA = {
     ...(findPlan ? PLAN_PROPERTIES : {}),
   },
   required: [
-    'title', 'base_branch', 'head_branch', 'base_sha', 'head_sha', 'merge_base', 'diff_path', 'prod_lines',
+    'title', 'repo_name', 'review_date', 'base_branch', 'head_branch', 'base_sha', 'head_sha', 'merge_base', 'diff_path', 'prod_lines',
     'head_tree', 'standards_files', 'ci_path', 'ci_note', 'issue_id', 'issue_tracker', 'issue_path', 'issue_note',
     ...(findPlan ? Object.keys(PLAN_PROPERTIES) : []),
   ],
@@ -164,6 +166,7 @@ const pr = await agent(
         'Sem ID, ou com 0 ou 2+ candidatos, compare o nome da pasta da feature com a branch e o título. ' +
         'Retorne o path absoluto em plan_path só quando a associação for inequívoca; senão plan_path = "" e explique em plan_match. '
       : '') +
+    'Retorne em repo_name o último segmento de `git remote get-url origin`, sem ".git", e em review_date a saída de `date +%Y-%m-%d`. ' +
     'Use SHAs completos (40 caracteres). Não troque de branch, não altere o working tree (o worktree do passo 5 fica fora dele) e não comente no PR nem na issue. Retorne os campos pedidos.',
   { label: 'pr-setup', phase: 'Setup', model: 'sonnet', effort: 'low', schema: SETUP_SCHEMA },
 )
@@ -254,6 +257,11 @@ const scopeContext =
   'o working tree principal não está no PR. A cópia é compartilhada com os outros revisores: só leia, e não crie outra cópia do repositório. ' +
   standardsContext +
   ciContext +
+  // Dos 370 achados improcedentes de 47 PRs (até 2026-11-27), 115 eram fora do escopo, quase
+  // sempre código anterior ao PR, e 127 eram overengineering.
+  'Achado é o que este diff introduziu ou mudou, incluindo o efeito dele em código que ele não toca. ' +
+  'O defeito que já existia no merge-base vai numa seção "Pré-existentes" do relatório, fora da lista de achados. ' +
+  'O achado que sugere refatorar, extrair ou generalizar cita o consumidor que existe hoje no código (arquivo:linha). ' +
   'Commits publicados depois desse head são tratados na etapa Final Review. '
 
 // ── Code Review ──────────────────────────────────────────────────────────────
@@ -280,6 +288,12 @@ const REPORT_SCHEMA = {
 // A /code-review embutida tem o mesmo nome da skill do plugin mattpocock, por isso
 // a do plugin é referenciada com o namespace.
 // note: instruções extras só para aquele revisor, anexadas ao prompt.
+// parts: os sub-agentes que a skill lançaria, rodados aqui como agentes do workflow. Em 31
+// execuções até 2026-11-27 nenhum revisor abriu sub-agente, e uma sonda de 2026-12-01 (Claude
+// Code 2.1.333) confirmou que um agente de workflow não tem a ferramenta: thermos e
+// matt-code-review, que mandam lançar dois em paralelo, rodavam as duas passadas num contexto
+// só. Cada parte grava o seu relatório, e as duas contam como o revisor da key na série
+// histórica. A /code-review embutida segue num agente só: as partes dela não são legíveis.
 // Ao trocar um revisor, atualize o meta deste arquivo (description e detail da fase
 // Code Review) e a nota de dependências da seção Workflows do README.
 // A the-judge (tlc-skills) foi feita para rodar sozinha no GitHub: busca o PR com gh
@@ -287,10 +301,54 @@ const REPORT_SCHEMA = {
 // Azure DevOps), então a nota pula as duas pontas e mantém o resto da skill.
 // Os checks do Step 1 que a CI não cobre rodam num worktree próprio no head do PR: eles
 // escrevem arquivos, e a cópia do head é só de leitura, compartilhada com os outros revisores.
+// brief: como a parte lê a entrada e o que executa do roteiro dela.
+// O agente da thermos espera o diff e os arquivos colados no prompt; aqui ele recebe os paths,
+// porque o script não lê arquivos.
+const THERMOS_BRIEF =
+  `O que o seu roteiro espera nas seções "### Git / diff output" e "### Changed file contents" está no disco: o diff em "${pr.diff_path}" ` +
+  `e os arquivos na cópia do head em "${pr.head_tree}". `
+// A matt-code-review não tem tipo de agente por eixo: a parte carrega a skill e executa um eixo.
+// O limite de 400 palavras do brief da skill serve ao agregador dela, que aqui não roda.
+const MATT_BRIEF =
+  `O ponto fixo do passo 1 é o merge-base ${pr.merge_base}, e o diff já está em "${pr.diff_path}". ` +
+  'O agregador da skill não roda aqui: o seu relatório é a entrega do eixo, do tamanho que os achados pedirem (as 400 palavras do brief valem para a resposta ao agregador). '
 const judgeWorktree = `/tmp/the-judge-${prId}`
 const REVIEWERS = [
-  { key: 'thermos', skill: 'thermos:thermos' },
-  { key: 'matt-code-review', skill: 'matt-code-review' },
+  {
+    key: 'thermos',
+    skill: 'thermos:thermos',
+    parts: [
+      { key: 'thermos-bugs', agentType: 'thermos:thermo-nuclear-review-subagent', focus: 'bugs, quebras, segurança e regressões', brief: THERMOS_BRIEF },
+      { key: 'thermos-quality', agentType: 'thermos:thermo-nuclear-code-quality-review-subagent', focus: 'qualidade e estrutura do código', brief: THERMOS_BRIEF },
+    ],
+  },
+  {
+    key: 'matt-code-review',
+    skill: 'matt-code-review',
+    parts: [
+      {
+        key: 'matt-standards',
+        focus: 'Standards',
+        brief:
+          'Invoque a skill "matt-code-review" (via Skill tool) e execute você mesmo só o eixo Standards: ' +
+          'o passo 3 (as fontes de padrões e a smell baseline) e o brief do "Standards sub-agent" do passo 4. ' +
+          MATT_BRIEF,
+      },
+      // A skill pula o eixo Spec quando não há spec; aqui a spec é a issue ou o plano.
+      ...(pr.issue_path || plan.path
+        ? [
+            {
+              key: 'matt-spec',
+              focus: 'Spec',
+              brief:
+                'Invoque a skill "matt-code-review" (via Skill tool) e execute você mesmo só o eixo Spec: ' +
+                'o brief do "Spec sub-agent" do passo 4, com a issue e o plano acima como a spec do passo 2. ' +
+                MATT_BRIEF,
+            },
+          ]
+        : []),
+    ],
+  },
   { key: 'claude-code-review', skill: 'code-review', args: `high ${reviewRange}` },
   {
     key: 'tlc-the-judge',
@@ -339,7 +397,23 @@ log(`Painel ${panelLine}`)
 // Relatórios de avaliação dos revisores ficam fora do projeto e fora de /tmp: são
 // dados sobre as skills de review (Dev-OS), acumulados entre projetos para medir
 // no longo prazo quais revisores realmente acertam.
+// O nome do repositório sai da URL do PR, e não da pasta do checkout: num worktree a pasta
+// tem outro nome (o PR 1575 do acai-rag-api ficou gravado como "argonaut-pr-1575").
 const EVAL_DIR = '~/.claude/review-evals'
+const repoName =
+  (
+    prRef.match(/\/_git\/([^/?#]+)\/pullrequest\//i)?.[1] ??
+    prRef.match(/\/([^/?#]+)\/(?:-\/merge_requests|pull)\/\d+/i)?.[1] ??
+    String(pr.repo_name ?? '')
+  )
+    .replace(/\.git$/, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '-') || 'repo'
+const evalPath = `${EVAL_DIR}/${repoName}-pr-${prId}.md`
+
+const reportTail = (key) =>
+  'Não troque de branch nem altere o working tree: outros revisores rodam em paralelo no mesmo checkout. ' +
+  `Arquivos temporários seus (scripts, saídas, reproduções) vão em "${workDir}/${key}/", uma pasta só sua. ` +
+  'Como resultado, retorne o path do relatório gerado.'
 
 const reviewPrompt = (r) => {
   const reportPath = `/tmp/relatorio-${r.key}-${prId}.md`
@@ -352,39 +426,69 @@ const reviewPrompt = (r) => {
     : `Invoque a skill "${r.skill}" (via Skill tool) com a seguinte tarefa: ` +
       `revise o PR ${prRef} no commit ${pr.head_sha} (merge-base ${pr.merge_base}, diff em "${pr.diff_path}") ` +
       `e gere um relatório detalhando os achados e possíveis correções em "${reportPath}". `
-  return (
-    scopeContext +
-    invoke +
-    (r.note ?? '') +
-    'Não troque de branch nem altere o working tree: outros revisores rodam em paralelo no mesmo checkout. ' +
-    `Arquivos temporários seus (scripts, saídas, reproduções) vão em "${workDir}/${r.key}/", uma pasta só sua. ` +
-    'Como resultado, retorne o path do relatório gerado.'
-  )
+  return scopeContext + invoke + (r.note ?? '') + reportTail(r.key)
+}
+
+// Uma parte é um dos sub-agentes da skill, rodado direto pelo script.
+const partPrompt = (r, part) =>
+  scopeContext +
+  `Você é a passada "${part.focus}" da revisão ${r.key}; a outra passada roda em paralelo, em outro agente. ` +
+  part.brief +
+  `Grave o relatório em "/tmp/relatorio-${part.key}-${prId}.md", com arquivo:linha, evidência e correção sugerida em cada achado. ` +
+  'O relatório é a sua entrega: nada é publicado no PR. ' +
+  reportTail(part.key)
+
+const reviewOpts = (key, extra = {}) => ({
+  label: `review:${key}`,
+  phase: 'Code Review',
+  model: 'opus',
+  effort: 'high',
+  schema: REPORT_SCHEMA,
+  ...extra,
+})
+
+// Devolve as fontes de um revisor: [{key, reviewer, report_path}]. Um revisor com parts gera um
+// relatório por parte. Se nenhuma parte concluir (tipo de agente ausente, erro), a skill inteira
+// roda num agente só, como até a 1.3.0.
+const runReviewer = async (r) => {
+  if (r.parts) {
+    const done = (
+      await parallel(
+        r.parts.map((part) => async () => {
+          const res = await agent(partPrompt(r, part), reviewOpts(part.key, part.agentType ? { agentType: part.agentType } : {}))
+          return res?.report_path ? { key: part.key, reviewer: r.key, report_path: res.report_path } : null
+        }),
+      )
+    ).filter(Boolean)
+    if (done.length < r.parts.length) log(`⚠️ ${r.key}: ${done.length}/${r.parts.length} partes concluíram.`)
+    if (done.length) return done
+    log(`⚠️ ${r.key}: nenhuma parte concluiu; rodando a skill "${r.skill}" num agente só.`)
+  }
+  const res = await agent(reviewPrompt(r), reviewOpts(r.key))
+  return res?.report_path ? [{ key: r.key, reviewer: r.key, report_path: res.report_path }] : []
 }
 
 // Barreira proposital: a consolidação precisa de TODOS os relatórios juntos.
-const reviews = (
-  await parallel(
-    PANEL.map((r) => () =>
-      agent(
-        reviewPrompt(r),
-        { label: `review:${r.key}`, phase: 'Code Review', model: 'opus', effort: 'high', schema: REPORT_SCHEMA },
-      ),
-    ),
-  )
-).filter(Boolean)
+const sources = (await parallel(PANEL.map((r) => () => runReviewer(r)))).filter(Boolean).flat()
 
-if (reviews.length === 0) throw new Error('Nenhum revisor retornou relatório.')
-if (reviews.length < PANEL.length) log(`Atenção: apenas ${reviews.length}/${PANEL.length} revisores concluíram.`)
+if (sources.length === 0) throw new Error('Nenhum revisor retornou relatório.')
+const reviewersDone = [...new Set(sources.map((s) => s.reviewer))]
+if (reviewersDone.length < PANEL.length) log(`Atenção: apenas ${reviewersDone.length}/${PANEL.length} revisores concluíram.`)
 
-const reportPaths = reviews.map((r) => r.report_path)
+const reportPaths = sources.map((s) => s.report_path)
+const SOURCE_KEYS = sources.map((s) => s.key)
+const reviewerOf = Object.fromEntries(sources.map((s) => [s.key, s.reviewer]))
 log(`Relatórios de revisão: ${reportPaths.join(' | ')}`)
+
+// Severidade e categoria são enums: como texto livre, os 48 relatórios até 2026-11-27 tinham
+// mais de 40 grafias de severidade, e a análise de 2026-11-30 precisou de regex para lê-las.
+const SEVERITIES = ['alta', 'media', 'baixa']
+const SEVERITY_LABEL = { alta: 'Alta', media: 'Média', baixa: 'Baixa' }
 
 const CONSOLIDATED_SCHEMA = {
   type: 'object',
   properties: {
     report_path: { type: 'string', description: 'Path absoluto do relatório consolidado' },
-    evaluation_path: { type: 'string', description: 'Path absoluto do relatório de avaliação dos revisores' },
     findings: {
       type: 'array',
       description: 'Um item por achado do relatório consolidado, com os mesmos IDs usados no relatório',
@@ -393,55 +497,78 @@ const CONSOLIDATED_SCHEMA = {
         properties: {
           id: { type: 'string', description: 'ID do achado no relatório consolidado, ex.: F01' },
           title: { type: 'string', description: 'Título curto do achado' },
+          severity: { type: 'string', enum: SEVERITIES },
+          file: { type: 'string', description: 'Arquivo principal do achado, relativo à raiz do repositório' },
           reviewers: {
             type: 'array',
-            description: 'Revisores que apontaram este achado',
-            items: { type: 'string', enum: REVIEWER_KEYS },
+            description: 'Relatórios de origem que apontaram este achado',
+            items: { type: 'string', enum: SOURCE_KEYS },
           },
         },
-        required: ['id', 'title', 'reviewers'],
+        required: ['id', 'title', 'severity', 'file', 'reviewers'],
       },
     },
   },
-  required: ['report_path', 'evaluation_path', 'findings'],
+  required: ['report_path', 'findings'],
 }
 
 const consolidated = await agent(
-  `Consolide em um único relatório os relatórios de code review do PR ${prRef}: ${reportPaths.join(' e ')}. ` +
-    'Preserve todos os achados, agrupe os duplicados (citando quais revisores apontaram) e mantenha as correções sugeridas. ' +
-    'Atribua a cada achado consolidado um ID sequencial (F01, F02, ...) e registre em cada um quais revisores o apontaram ' +
-    `(use as chaves ${REVIEWER_KEYS.join(', ')} — os relatórios de origem estão nomeados por elas). ` +
+  `Consolide em um único relatório os relatórios de code review do PR ${prRef}: ` +
+    sources.map((s) => `${s.key} em "${s.report_path}"`).join('; ') +
+    '. ' +
+    'Preserve todos os achados, agrupe os duplicados e mantenha as correções sugeridas. ' +
+    'Atribua a cada achado consolidado um ID sequencial (F01, F02, ...) e registre em cada um os relatórios que o apontaram, pelas chaves acima. ' +
+    'Dê a cada achado uma severidade, pelo efeito descrito e não pelo rótulo do relatório de origem: ' +
+    'alta = bloqueia o merge (perda ou corrupção de dados, falha de segurança, fluxo principal quebrado, CI vermelha); ' +
+    'media = defeito de comportamento fora do fluxo principal, ou requisito da issue ou do plano não atendido; ' +
+    'baixa = qualidade de código, testes, documentação e nits. ' +
+    'O que os relatórios listam como pré-existente (defeito que já existia no merge-base) vai numa seção "Pré-existentes" no fim do relatório, ' +
+    'sem ID e fora da lista de achados. ' +
     `Salve o relatório consolidado em "/tmp/relatorio-consolidado-${prId}.md", com o commit revisado (head ${short(pr.head_sha)}, merge-base ${short(pr.merge_base)}) no cabeçalho. ` +
-    'Em seguida crie um breve relatório de avaliação dos revisores em markdown, usado para medir no longo prazo a eficácia de cada skill de review, ' +
-    `salvo em "${EVAL_DIR}/<repo>-pr-${prId}.md" (<repo> = basename de \`git rev-parse --show-toplevel\`; crie o diretório se não existir), contendo: ` +
-    `(1) cabeçalho com PR, commit revisado (${short(pr.head_sha)}), data (\`date +%Y-%m-%d\`), workflow (${workflowName}), issue (${pr.issue_id || 'nenhuma'}), plano (${plan.path || 'nenhum'}), linhas de produção alteradas (${prodLines ?? 'não contadas'}), painel (${panelLine}), revisores e paths dos relatórios de origem; ` +
-    '(2) tabela com todos os achados: ID, título curto, severidade, arquivo, revisores e tipo (comum = apontado por 2+ revisores; único = por 1); ' +
-    '(3) seção "Achados em comum" com os achados apontados por mais de um revisor; ' +
-    '(4) seção "Achados únicos" agrupada por revisor. ' +
-    'Não julgue a procedência dos achados: as seções "Julgamento" e "Eficácia por revisor" serão acrescentadas ao final desse arquivo pelo workflow após a etapa Final Review. ' +
-    'Como resultado, retorne os paths dos dois arquivos e a lista de achados (id, título e revisores) com os mesmos IDs do relatório consolidado.',
+    'Como resultado, retorne o path do relatório e a lista de achados (id, título, severidade, arquivo e relatórios de origem) com os mesmos IDs do relatório.',
   { label: 'consolidate', phase: 'Code Review', model: 'sonnet', effort: 'medium', schema: CONSOLIDATED_SCHEMA },
 )
 if (!consolidated?.report_path) throw new Error('A consolidação não retornou o path do relatório.')
-log(`Relatório consolidado: ${consolidated.report_path} | avaliação dos revisores: ${consolidated.evaluation_path} (${consolidated.findings.length} achados)`)
+
+// Cada achado guarda as fontes (sources) e os revisores (reviewers): duas partes do mesmo
+// revisor contam como um revisor só, para "único" e "comum" seguirem a série histórica.
+const findings = consolidated.findings.map((f) => ({
+  ...f,
+  sources: f.reviewers,
+  reviewers: [...new Set(f.reviewers.map((key) => reviewerOf[key]).filter(Boolean))],
+}))
+log(`Relatório consolidado: ${consolidated.report_path} (${findings.length} achados)`)
 
 // ── Final Review ─────────────────────────────────────────────────────────────
+// Verificadores em paralelo julgam os achados em lotes, e um redator monta o relatório final.
+// Um agente só levava 6,1 min (mediana de 31 execuções até 2026-11-27), a etapa mais lenta do fluxo.
 phase('Final Review')
+
+const CATEGORIES = ['falso_positivo', 'premissa_incorreta', 'overengineering', 'fora_do_escopo']
+const CATEGORY_LABEL = {
+  falso_positivo: 'falso positivo',
+  premissa_incorreta: 'premissa incorreta',
+  overengineering: 'overengineering',
+  fora_do_escopo: 'fora do escopo',
+}
 
 const VERDICTS_SCHEMA = {
   type: 'array',
-  description: 'Veredito de cada achado do relatório consolidado, identificado pelo ID (F01, F02, ...)',
+  description: 'Um veredito para cada achado do lote, identificado pelo ID (F01, F02, ...)',
   items: {
     type: 'object',
     properties: {
       id: { type: 'string', description: 'ID do achado no relatório consolidado' },
       verdict: { type: 'string', enum: ['procedente', 'improcedente', 'nao_verificavel'] },
-      reason: {
+      category: { type: 'string', enum: CATEGORIES, description: 'Só para improcedente: por que foi descartado' },
+      reason: { type: 'string', description: 'Motivo curto, com a evidência que decidiu o veredito' },
+      fix: {
         type: 'string',
-        description: 'Motivo curto; para improcedentes, comece pela categoria: falso positivo, premissa incorreta, overengineering ou fora do escopo',
+        description: 'Só para procedente: o que corrigir, já ajustado pelo que a verificação mostrou (escopo reduzido, correção validada ou trocada)',
       },
+      plan_decision: { type: 'boolean', description: 'true quando o achado é uma "decisão do plano a rever", e não um item a corrigir' },
     },
-    required: ['id', 'verdict'],
+    required: ['id', 'verdict', 'reason'],
   },
 }
 
@@ -480,77 +607,89 @@ const softAgent = async (prompt, opts) => {
   }
 }
 
-const finalReview = await softAgent(
-  `Você executa a etapa "Final Review" do workflow ${workflowName}, que o usuário pediu para ` +
-    `rodar sobre o PR ${prRef}. ${PANEL.length} revisores independentes produziram o relatório consolidado ` +
-    `em ${consolidated.report_path}. ` +
-    `Os revisores analisaram o commit ${pr.head_sha} (merge-base ${pr.merge_base}; diff em "${pr.diff_path}"). ` +
-    (pr.issue_path
-      ? `Leia INTEIRA a issue ${pr.issue_id} com os comentários em "${pr.issue_path}" antes de julgar: requisito da issue não atendido é procedente; ` +
-        'o que a issue ou um comentário deixou para depois é improcedente (fora do escopo); quando os comentários divergirem da descrição, vale o mais recente. '
-      : '') +
-    (plan.path
-      ? `Leia INTEIRO o plano da feature em "${plan.path}" antes de julgar: a alternativa que o plano rejeitou ou um item fora do escopo do plano é improcedente (fora do escopo); ` +
-        'código que diverge do plano é procedente' +
-        (tlcPlan
-          ? ', salvo a divergência que o usuário já aprovou (em Differences from the source, no Settled mid-build ou numa decisão AD-NNN). ' + tlcContext
-          : '. ') +
-        'Um achado "decisão do plano a rever" vai para a seção "Decisões a rever" do relatório final, com o argumento, e não entra como item a corrigir. '
-      : '') +
-    (pr.standards_files.length
-      ? `Os padrões de código do repositório estão em ${pr.standards_files.map((f) => `"${f}"`).join(', ')}: violar uma regra escrita neles é procedente. `
-      : '') +
-    'Antes de julgar, consulte o head atual do PR (`gh pr view --json headRefOid`, `az repos pr show` no campo lastMergeSourceCommit.commitId, ' +
-    '`glab mr view <iid> --output json` no campo sha, ou o equivalente do host). ' +
-    `Se ainda for ${short(pr.head_sha)}, julgue contra ele, lendo os arquivos na cópia do head em "${pr.head_tree}". ` +
-    `Se o PR avançou, rode \`git fetch --no-tags origin ${pr.head_branch}\`, liste os commits novos (\`git log ${short(pr.head_sha)}..<novo head>\`) ` +
-    'e julgue cada achado contra o head novo, lendo os arquivos com `git show <novo head>:<path>`: o achado que um commit novo resolveu é procedente, com o motivo "já corrigido em <commit>". ' +
-    'Informe no cabeçalho do relatório final o commit revisado e, se diferente, o commit julgado. ' +
-    'Julgue cada achado como procedente ou improcedente, verificando-o contra o código real antes de aceitar. Para cada achado: ' +
-    '(1) abra o diff/arquivos do PR referenciados e verifique se a premissa procede no código real; ' +
-    '(2) verifique se a correção sugerida quebraria funcionalidade existente ou ignora uma razão legítima da implementação atual; ' +
-    '(3) para sugestões de "implementar direito"/generalizar, grep no codebase — se nada usa, marque como overengineering (YAGNI); ' +
-    '(4) se não for possível verificar um achado com o código disponível, registre-o em uma seção "Não verificáveis" do relatório ' +
-    'em vez de aceitá-lo ou descartá-lo. ' +
-    `Após o julgamento, gere o relatório final em markdown em "${reviewDir}/pr-review-${prId}.md", a partir da raiz do projeto, criando a pasta se faltar. ` +
-    `Se o git não ignora "${reviewDir}/" (git check-ignore -q ${reviewDir}/x falha), acrescente a linha "${reviewDir}/" ao arquivo indicado por git rev-parse --git-path info/exclude, que vale só neste clone. ` +
-    'IMPORTANTE: o documento final deve conter os itens que devem ser corrigidos (os achados procedentes) e, se houver, a seção "Não verificáveis"; ' +
-    'não inclua os achados descartados/rejeitados (overengineering, premissas incorretas, falsos positivos, etc.). ' +
-    `Em seguida use a skill html-anything para gerar uma versão HTML do "pr-review-${prId}.md" (para melhor legibilidade) na mesma pasta, "${reviewDir}/pr-review-${prId}.html". ` +
-    'Este workflow não altera o PR: nenhum commit, push ou comentário — apenas os dois arquivos de relatório. ' +
-    'Cada achado do relatório consolidado tem um ID (F01, F02, ...): retorne em "verdicts" o veredito de TODOS eles ' +
-    '(procedente, improcedente ou nao_verificavel) com um motivo curto — esses vereditos alimentam a avaliação de eficácia dos revisores. ' +
-    'Quando um achado depende de uma decisão que só o usuário pode tomar (o critério não define o caso, uma decisão do plano a rever, uma escolha de produto), ' +
-    'retorne-o também em "user_questions": o que decidir em uma linha, um caso concreto com valores de entrada e o resultado de cada opção, ' +
-    'e a opção que você escolheria com o motivo. Quem lê a pergunta não viu o código nem o relatório: sem o caso concreto ela não tem como ser respondida. ' +
-    'Sem pergunta para o usuário, retorne "user_questions" vazio.',
-  {
-    label: 'final-review',
-    phase: 'Final Review',
-    model: 'opus',
-    effort: 'high',
-    schema: {
-      type: 'object',
-      properties: {
-        markdown_path: { type: 'string', description: 'Path do relatório final em markdown em .claude/reviews/' },
-        html_path: { type: 'string', description: 'Path da versão HTML gerada pela skill html-anything' },
-        summary: { type: 'string', description: 'Resumo do julgamento dos achados (procedentes vs. descartados)' },
-        judged_sha: { type: 'string', description: 'SHA completo do commit contra o qual os achados foram julgados' },
-        verdicts: VERDICTS_SCHEMA,
-        user_questions: USER_QUESTIONS_SCHEMA,
-      },
-      required: ['markdown_path', 'verdicts', 'user_questions'],
-    },
-  },
-)
-// Sem throw: se a Final Review falhar, os relatórios já produzidos continuam no resultado.
-if (!finalReview?.markdown_path) {
-  log('⚠️ Etapa Final Review não concluiu (bloqueio ou erro) — julgar o relatório consolidado manualmente.')
-} else {
-  log(`Relatório final: ${finalReview.markdown_path}${finalReview.html_path ? ` | HTML: ${finalReview.html_path}` : ''}`)
-}
+// Lotes de até 10 achados, ordenados por arquivo: achados do mesmo arquivo costumam depender um
+// do outro (a correção de um resolve o outro) e ficam com o mesmo verificador.
+const BATCH_MAX = 10
+const sorted = [...findings].sort((a, b) => String(a.file).localeCompare(String(b.file)) || String(a.id).localeCompare(String(b.id)))
+const batchCount = Math.ceil(sorted.length / BATCH_MAX)
+const batchSize = batchCount ? Math.ceil(sorted.length / batchCount) : 0
+const batches = Array.from({ length: batchCount }, (_, i) => sorted.slice(i * batchSize, (i + 1) * batchSize))
 
-const userQuestions = finalReview?.user_questions ?? []
+const verifyPrompt = (batch) =>
+  `Você é um verificador da etapa "Final Review" do workflow ${workflowName}, que o usuário pediu para rodar sobre o PR ${prRef}. ` +
+  `${PANEL.length} revisores independentes produziram o relatório consolidado em ${consolidated.report_path}. ` +
+  `Julgue estes ${batch.length} achados dele: ${batch.map((f) => f.id).join(', ')}. ` +
+  (batches.length > 1 ? 'Os outros achados estão com outros verificadores, em paralelo. ' : '') +
+  `Os revisores analisaram o commit ${pr.head_sha} (merge-base ${pr.merge_base}; diff em "${pr.diff_path}"). ` +
+  (pr.issue_path
+    ? `Leia INTEIRA a issue ${pr.issue_id} com os comentários em "${pr.issue_path}" antes de julgar: requisito da issue não atendido é procedente; ` +
+      'o que a issue ou um comentário deixou para depois é improcedente (fora_do_escopo); quando os comentários divergirem da descrição, vale o mais recente. '
+    : '') +
+  (plan.path
+    ? `Leia INTEIRO o plano da feature em "${plan.path}" antes de julgar: a alternativa que o plano rejeitou ou um item fora do escopo do plano é improcedente (fora_do_escopo); ` +
+      'código que diverge do plano é procedente' +
+      (tlcPlan
+        ? ', salvo a divergência que o usuário já aprovou (em Differences from the source, no Settled mid-build ou numa decisão AD-NNN). ' + tlcContext
+        : '. ') +
+      'Um achado "decisão do plano a rever" é procedente com plan_decision = true, e o argumento vai em reason. '
+    : '') +
+  (pr.standards_files.length
+    ? `Os padrões de código do repositório estão em ${pr.standards_files.map((f) => `"${f}"`).join(', ')}: violar uma regra escrita neles é procedente. `
+    : '') +
+  'Antes de julgar, consulte o head atual do PR (`gh pr view --json headRefOid`, `az repos pr show` no campo lastMergeSourceCommit.commitId, ' +
+  '`glab mr view <iid> --output json` no campo sha, ou o equivalente do host). ' +
+  `Se ainda for ${short(pr.head_sha)}, julgue contra ele, lendo os arquivos na cópia do head em "${pr.head_tree}". ` +
+  `Se o PR avançou, rode \`git fetch --no-tags origin ${pr.head_branch}\`, liste os commits novos (\`git log ${short(pr.head_sha)}..<novo head>\`) ` +
+  'e julgue cada achado contra o head novo, lendo os arquivos com `git show <novo head>:<path>`: o achado que um commit novo resolveu é procedente, com o motivo "já corrigido em <commit>". ' +
+  'Retorne em judged_sha o commit contra o qual julgou. ' +
+  'Verifique cada achado contra o código real antes de aceitar: ' +
+  '(1) abra o diff e os arquivos referenciados e confira se a premissa procede no código real; ' +
+  '(2) confira se a correção sugerida quebraria funcionalidade existente ou ignora uma razão legítima da implementação atual; ' +
+  '(3) para sugestões de "implementar direito" ou generalizar, grep no codebase: se nada usa, é improcedente (overengineering, YAGNI); ' +
+  '(4) o achado que o código disponível não permite verificar é nao_verificavel. ' +
+  'Para um improcedente, escolha a category: falso_positivo, premissa_incorreta, overengineering ou fora_do_escopo. ' +
+  'Para um procedente, escreva em fix o que corrigir, já ajustado pelo que a verificação mostrou. ' +
+  'Esta etapa só lê: nenhum commit, push, comentário ou arquivo no repositório. ' +
+  'Quando um achado depende de uma decisão que só o usuário pode tomar (o critério não define o caso, uma decisão do plano a rever, uma escolha de produto), ' +
+  'retorne-o também em "user_questions": o que decidir em uma linha, um caso concreto com valores de entrada e o resultado de cada opção, ' +
+  'e a opção que você escolheria com o motivo. Quem lê a pergunta não viu o código nem o relatório: sem o caso concreto ela não tem como ser respondida. ' +
+  'Sem pergunta para o usuário, retorne "user_questions" vazio. ' +
+  `Você termina quando "verdicts" tem um veredito para cada um dos ${batch.length} IDs do seu lote.`
+
+const verified = (
+  await parallel(
+    batches.map((batch, i) => () =>
+      softAgent(verifyPrompt(batch), {
+        label: batches.length > 1 ? `verify:${i + 1}/${batches.length}` : 'verify',
+        phase: 'Final Review',
+        model: 'opus',
+        effort: 'high',
+        schema: {
+          type: 'object',
+          properties: {
+            judged_sha: { type: 'string', description: 'SHA completo do commit contra o qual os achados foram julgados' },
+            verdicts: VERDICTS_SCHEMA,
+            user_questions: USER_QUESTIONS_SCHEMA,
+          },
+          required: ['judged_sha', 'verdicts', 'user_questions'],
+        },
+      }),
+    ),
+  )
+).filter(Boolean)
+if (verified.length < batches.length) log(`⚠️ Final Review: ${verified.length}/${batches.length} verificadores concluíram; os achados dos outros ficam sem veredito.`)
+
+const normId = (id) => String(id).trim().toUpperCase().replace(/^F0+(\d)/, 'F$1')
+// O motivo de um improcedente começa pela categoria, como nos relatórios anteriores à 2.0.0.
+const verdicts = verified.flatMap((v) => v.verdicts ?? []).map((v) => {
+  const label = CATEGORY_LABEL[v.category]
+  const reason = String(v.reason ?? '')
+  return label && v.verdict === 'improcedente' && !reason.toLowerCase().startsWith(label) ? { ...v, reason: `${label}: ${reason}` } : v
+})
+const judgedShas = [...new Set(verified.map((v) => v.judged_sha).filter(Boolean))]
+if (judgedShas.length > 1) log(`⚠️ O PR avançou durante a Final Review: verificadores julgaram contra ${judgedShas.map(short).join(' e ')}.`)
+
+const userQuestions = verified.flatMap((v) => v.user_questions ?? [])
 for (const q of userQuestions) {
   if (!String(q.scenario ?? '').trim() || !String(q.recommendation ?? '').trim()) {
     log(`⚠️ Pergunta ao usuário sem caso concreto ou sem recomendação (${q.finding_id}): ${q.what}`)
@@ -558,24 +697,103 @@ for (const q of userQuestions) {
 }
 if (userQuestions.length) log(`Perguntas para o usuário: ${userQuestions.map((q) => `${q.finding_id}: ${q.what}`).join(' | ')}`)
 
+// O redator não julga: recebe os vereditos prontos e escreve os dois arquivos.
+const verdictById = new Map(verdicts.map((v) => [normId(v.id), v]))
+const judgedRows = findings.map((f) => {
+  const v = verdictById.get(normId(f.id))
+  return {
+    id: f.id,
+    title: f.title,
+    severity: f.severity,
+    file: f.file,
+    reviewers: f.reviewers,
+    verdict: v?.verdict ?? 'sem_veredito',
+    reason: v?.reason ?? '',
+    fix: v?.fix ?? '',
+    plan_decision: Boolean(v?.plan_decision),
+  }
+})
+
+const written =
+  verified.length || !findings.length
+    ? await softAgent(
+        `Escreva o relatório final do code review do PR ${prRef} ("${pr.title}"), do workflow ${workflowName}. ` +
+          `Os achados do relatório consolidado em ${consolidated.report_path} já foram julgados; os vereditos estão no JSON ao final. ` +
+          `Gere o markdown em "${reviewDir}/pr-review-${prId}.md", a partir da raiz do projeto, criando a pasta se faltar, com: ` +
+          `(1) cabeçalho com o PR, o commit revisado (${short(pr.head_sha)})` +
+          (judgedShas.length && judgedShas[0] !== pr.head_sha ? ` e o commit julgado (${judgedShas.map(short).join(', ')})` : '') +
+          '; ' +
+          '(2) "Itens a corrigir": cada achado procedente sem plan_decision, da severidade alta para a baixa, com ID, arquivo, o problema e a correção do campo fix, ' +
+          'completada com o detalhe do relatório consolidado (trecho, arquivo:linha); ' +
+          '(3) "Decisões a rever": os procedentes com plan_decision, com o argumento; ' +
+          '(4) "Não verificáveis": os achados nao_verificavel e sem_veredito, com o motivo; ' +
+          '(5) "Perguntas para o usuário": cada pergunta do JSON, com o caso concreto e a recomendação; ' +
+          '(6) "Pré-existentes (fora deste PR)": a seção "Pré-existentes" do relatório consolidado, copiada. ' +
+          'Omita a seção que ficar vazia. Os achados improcedentes ficam fora do relatório. ' +
+          `Se o git não ignora "${reviewDir}/" (git check-ignore -q ${reviewDir}/x falha), acrescente a linha "${reviewDir}/" ao arquivo indicado por git rev-parse --git-path info/exclude, que vale só neste clone. ` +
+          `Em seguida use a skill html-anything para gerar a versão HTML na mesma pasta, "${reviewDir}/pr-review-${prId}.html". ` +
+          'Este workflow não altera o PR: nenhum commit, push ou comentário — apenas os dois arquivos de relatório. ' +
+          'Retorne os dois paths e, em summary, quantos achados são procedentes, improcedentes e não verificáveis, e os itens de severidade alta.\n\n' +
+          JSON.stringify({ findings: judgedRows, user_questions: userQuestions }, null, 1),
+        {
+          label: 'final-report',
+          phase: 'Final Review',
+          model: 'sonnet',
+          effort: 'medium',
+          schema: {
+            type: 'object',
+            properties: {
+              markdown_path: { type: 'string', description: 'Path do relatório final em markdown em .claude/reviews/' },
+              html_path: { type: 'string', description: 'Path da versão HTML gerada pela skill html-anything' },
+              summary: { type: 'string', description: 'Resumo do julgamento dos achados (procedentes vs. descartados)' },
+            },
+            required: ['markdown_path', 'summary'],
+          },
+        },
+      )
+    : null
+
+// O mesmo formato que os chamadores liam do agente único da Final Review até a 1.3.0.
+// Sem verificador concluído, final_review é null, e os chamadores julgam o consolidado.
+const finalReview = verified.length || !findings.length
+  ? {
+      markdown_path: written?.markdown_path,
+      html_path: written?.html_path,
+      summary: written?.summary,
+      judged_sha: judgedShas[0] ?? null,
+      verdicts,
+      user_questions: userQuestions,
+    }
+  : null
+// Sem throw: se a Final Review falhar, os relatórios já produzidos continuam no resultado.
+if (!finalReview?.markdown_path) {
+  log('⚠️ Etapa Final Review não concluiu (bloqueio ou erro) — julgar o relatório consolidado manualmente.')
+} else {
+  log(`Relatório final: ${finalReview.markdown_path}${finalReview.html_path ? ` | HTML: ${finalReview.html_path}` : ''}`)
+}
+
 // ── Review Eval ──────────────────────────────────────────────────────────────
-// Cruza os achados (e quem os apontou) com os vereditos da Final Review. As contas
-// são feitas aqui, em JS, para o relatório de avaliação ser determinístico; o
-// agente só acrescenta o texto pronto ao arquivo.
+// O relatório de avaliação inteiro é montado aqui, em JS, a partir dos achados e dos vereditos:
+// cabeçalho, tabelas e contas saem iguais em toda execução. Escrito por um agente, o cabeçalho
+// variava (30 de 48 relatórios sem o merge-base), e a análise de 2026-11-30 teve de reconstruí-lo.
+// O agente só grava o texto pronto.
 phase('Review Eval')
 
 const VERDICT_LABEL = { procedente: 'Procedente', improcedente: 'Improcedente', nao_verificavel: 'Não verificável' }
-const normId = (id) => String(id).trim().toUpperCase().replace(/^F0+(\d)/, 'F$1')
 const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
+const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : 'n/d')
 
-function buildEvalSections(findings, verdicts, stageTitle) {
-  const byId = new Map(verdicts.map((v) => [normId(v.id), v]))
-  const stats = Object.fromEntries(
-    PANEL.map((r) => [r.key, { total: 0, common: 0, unique: 0, uniqueAccepted: 0, procedente: 0, improcedente: 0, nao_verificavel: 0 }]),
-  )
-  const rows = findings.map((f) => {
-    const v = byId.get(normId(f.id))
+function buildEvaluation() {
+  const newStats = () => ({ total: 0, common: 0, unique: 0, uniqueAccepted: 0, uniqueAcceptedMajor: 0, procedente: 0, improcedente: 0, nao_verificavel: 0 })
+  const stats = Object.fromEntries(PANEL.map((r) => [r.key, newStats()]))
+  const partKeys = sources.filter((s) => s.key !== s.reviewer).map((s) => s.key)
+  const partStats = Object.fromEntries(partKeys.map((key) => [key, { total: 0, procedente: 0, improcedente: 0, aloneAccepted: 0 }]))
+  const findingRows = []
+  const verdictRows = []
+  for (const f of findings) {
+    const v = verdictById.get(normId(f.id))
     const unique = f.reviewers.length === 1
+    const type = unique ? 'único' : 'comum'
     for (const key of f.reviewers) {
       const s = stats[key]
       if (!s) continue
@@ -583,57 +801,112 @@ function buildEvalSections(findings, verdicts, stageTitle) {
       if (unique) s.unique++
       else s.common++
       if (v && v.verdict in VERDICT_LABEL) s[v.verdict]++
-      if (unique && v?.verdict === 'procedente') s.uniqueAccepted++
+      if (unique && v?.verdict === 'procedente') {
+        s.uniqueAccepted++
+        if (f.severity !== 'baixa') s.uniqueAcceptedMajor++
+      }
     }
+    for (const key of f.sources) {
+      const s = partStats[key]
+      if (!s) continue
+      s.total++
+      if (v?.verdict === 'procedente') s.procedente++
+      if (v?.verdict === 'improcedente') s.improcedente++
+      if (f.sources.length === 1 && v?.verdict === 'procedente') s.aloneAccepted++
+    }
+    const severity = SEVERITY_LABEL[f.severity] ?? f.severity
+    findingRows.push(`| ${cell(f.id)} | ${cell(f.title)} | ${severity} | \`${cell(f.file)}\` | ${f.reviewers.join(', ')} | ${type} | ${f.sources.join(', ')} |`)
     const verdict = v ? VERDICT_LABEL[v.verdict] ?? v.verdict : 'sem veredito'
-    return `| ${cell(f.id)} | ${cell(f.title)} | ${f.reviewers.join(', ')} | ${unique ? 'único' : 'comum'} | ${verdict} | ${cell(v?.reason)} |`
-  })
-  const missing = findings.filter((f) => !byId.has(normId(f.id))).map((f) => f.id)
-  const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : 'n/d')
+    verdictRows.push(
+      `| ${cell(f.id)} | ${cell(f.title)} | ${f.reviewers.join(', ')} | ${type} | ${verdict} | ${cell(v?.reason)} | ${severity} | ${CATEGORY_LABEL[v?.category] ?? ''} |`,
+    )
+  }
+  const missing = findings.filter((f) => !verdictById.has(normId(f.id))).map((f) => f.id)
   const statRows = PANEL.map((r) => {
     const s = stats[r.key]
-    return `| ${r.key} | ${s.total} | ${s.common} | ${s.unique} | ${s.procedente} | ${s.improcedente} | ${s.nao_verificavel} | ${pct(s.procedente, s.procedente + s.improcedente)} | ${s.uniqueAccepted} |`
+    return `| ${r.key} | ${s.total} | ${s.common} | ${s.unique} | ${s.procedente} | ${s.improcedente} | ${s.nao_verificavel} | ${pct(s.procedente, s.procedente + s.improcedente)} | ${s.uniqueAccepted} | ${s.uniqueAcceptedMajor} |`
   })
   const markdown = [
+    `# Avaliação dos revisores: ${repoName} PR ${prId}`,
     '',
-    `## Julgamento (etapa ${stageTitle})`,
+    `- PR: ${prRef}`,
+    `- Título: ${pr.title}`,
+    `- Commit revisado: ${short(pr.head_sha)} (merge-base ${short(pr.merge_base)})`,
+    `- Commit julgado: ${judgedShas.length ? judgedShas.map(short).join(', ') : 'nenhum'}`,
+    `- Data: ${pr.review_date}`,
+    `- Workflow: ${workflowName}`,
+    `- Issue: ${pr.issue_id || 'nenhuma'}`,
+    `- Plano: ${plan.path || 'nenhum'}`,
+    `- Linhas de produção alteradas: ${prodLines ?? 'não contadas'}`,
+    `- Painel: ${tier} (${tierReason})`,
+    `- Revisores: ${REVIEWER_KEYS.join(', ')}`,
+    '- Relatórios de origem:',
+    ...sources.map((s) => `  - ${s.key}: ${s.report_path}`),
+    `- Relatório consolidado: ${consolidated.report_path}`,
     '',
-    '| ID | Achado | Revisores | Tipo | Veredito | Motivo |',
-    '|---|---|---|---|---|---|',
-    ...rows,
+    '## Achados',
+    '',
+    'Severidade: Alta = bloqueia o merge; Média = defeito de comportamento ou requisito não atendido; Baixa = qualidade, testes, docs e nits. ' +
+      'Tipo: comum = apontado por 2+ revisores; único = por 1. Fontes = relatórios de origem (um revisor com partes tem um por parte).',
+    '',
+    '| ID | Título | Severidade | Arquivo | Revisores | Tipo | Fontes |',
+    '|---|---|---|---|---|---|---|',
+    ...findingRows,
+    '',
+    '## Julgamento (etapa Final Review)',
+    '',
+    '| ID | Achado | Revisores | Tipo | Veredito | Motivo | Severidade | Categoria |',
+    '|---|---|---|---|---|---|---|---|',
+    ...verdictRows,
     ...(missing.length ? ['', `Sem veredito registrado: ${missing.join(', ')}.`] : []),
     '',
     '## Eficácia por revisor',
     '',
     'Precisão = procedentes / (procedentes + improcedentes); não verificáveis ficam fora da conta. ' +
-      '"Únicos procedentes" = achados que só esse revisor apontou e foram aceitos (o que se perderia sem ele).' +
+      '"Únicos procedentes" = achados que só esse revisor apontou e foram aceitos (o que se perderia sem ele); ' +
+      '"Únicos procedentes média+" = os de severidade média ou alta entre eles.' +
       (PANEL.length < REVIEWERS.length
         ? ` Painel de ${PANEL.length} revisores: "único" aqui é único entre ${PANEL.length}, e não se compara com o do painel de ${REVIEWERS.length}.`
         : ''),
     '',
-    '| Revisor | Achados | Em comum | Únicos | Procedentes | Improcedentes | Não verificáveis | Precisão | Únicos procedentes |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| Revisor | Achados | Em comum | Únicos | Procedentes | Improcedentes | Não verificáveis | Precisão | Únicos procedentes | Únicos procedentes média+ |',
+    '|---|---|---|---|---|---|---|---|---|---|',
     ...statRows,
     '',
+    ...(partKeys.length
+      ? [
+          '## Partes de um revisor',
+          '',
+          '"Só desta parte" = procedentes que nenhuma outra fonte apontou, nem a outra parte do mesmo revisor.',
+          '',
+          '| Parte | Achados | Procedentes | Improcedentes | Precisão | Só desta parte |',
+          '|---|---|---|---|---|---|',
+          ...partKeys.map((key) => {
+            const s = partStats[key]
+            return `| ${key} | ${s.total} | ${s.procedente} | ${s.improcedente} | ${pct(s.procedente, s.procedente + s.improcedente)} | ${s.aloneAccepted} |`
+          }),
+          '',
+        ]
+      : []),
   ].join('\n')
   return { markdown, stats, missing }
 }
 
-const evaluation = buildEvalSections(consolidated.findings, finalReview?.verdicts ?? [], 'Final Review')
+const evaluation = buildEvaluation()
 if (evaluation.missing.length) log(`⚠️ Achados sem veredito: ${evaluation.missing.join(', ')}`)
 
 // A cópia do head sai aqui, quando nenhum agente precisa mais dela. Se o workflow parar
 // antes, o Setup da próxima rodada a recria do zero.
 const evalReport = await softAgent(
-  `Acrescente ao FINAL do arquivo ${consolidated.evaluation_path} o conteúdo markdown abaixo, exatamente como está ` +
-    '(sem reformatar, resumir ou alterar o restante do arquivo). ' +
+  `Grave em "${evalPath}" (crie o diretório se faltar; substitua o arquivo se existir) o markdown abaixo da linha "---8<---", exatamente como está, ` +
+    'sem reformatar nem resumir. ' +
     `Depois remova a cópia do head com \`git worktree remove --force "${pr.head_tree}"; git worktree prune\`. ` +
-    'Como resultado, retorne o path do arquivo.\n\n' +
+    'Como resultado, retorne o path absoluto do arquivo.\n---8<---\n' +
     evaluation.markdown,
   { label: 'review-eval', phase: 'Review Eval', model: 'sonnet', effort: 'low', schema: REPORT_SCHEMA },
 )
 if (!evalReport?.report_path) {
-  log(`⚠️ Não foi possível fechar o relatório de avaliação em ${consolidated.evaluation_path} — seções de julgamento pendentes.`)
+  log(`⚠️ Não foi possível gravar o relatório de avaliação em ${evalPath}.`)
 } else {
   log(`Avaliação dos revisores: ${evalReport.report_path}`)
   log(
@@ -669,6 +942,6 @@ return {
   review_reports: reportPaths,
   consolidated_report: consolidated.report_path,
   final_review: finalReview,
-  reviewers_evaluation: evalReport?.report_path ?? consolidated.evaluation_path,
+  reviewers_evaluation: evalReport?.report_path ?? null,
   reviewers_stats: evaluation.stats,
 }
