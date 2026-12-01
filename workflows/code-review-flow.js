@@ -1,21 +1,23 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '1.2.0',
-  description: 'Code review com 4 revisores (thermos + matt-code-review + /code-review + the-judge, todos Opus) de um PR, com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
+  version: '1.3.0',
+  description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
-    'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
+    'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
   phases: [
-    { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, o estado da CI, os padrões de código do repositório, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
-    { title: 'Code Review', detail: '4 revisores em paralelo (thermos + matt-code-review + /code-review embutida + the-judge, todos Opus), consolidação dos relatórios e relatório de avaliação dos revisores' },
+    { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, as linhas de produção alteradas, o estado da CI, os padrões de código do repositório, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
+    { title: 'Code Review', detail: 'os revisores do painel em paralelo (2 num diff pequeno, 4 nos demais, todos Opus), consolidação dos relatórios e relatório de avaliação dos revisores' },
     { title: 'Final Review', detail: 'verifica cada achado contra o código do PR e gera o relatório final em markdown + HTML (html-anything) em .claude/reviews/', model: 'opus' },
     { title: 'Review Eval', detail: 'cruza os vereditos com os achados de cada revisor e fecha o relatório de avaliação (eficácia das skills de review)', model: 'sonnet' },
   ],
 }
 
-// O input é o PR a ser revisado: string com a URL/número, ou {pr, issue?, plan?, called_by?}.
+// O input é o PR a ser revisado: string com a URL/número, ou {pr, issue?, plan?, tier?, called_by?}.
 // - issue: ID da issue do PR (ex.: "DEV-322", "#45"). Sem ele, o Setup procura no PR.
 // - plan: path do plano da feature, "auto" (o padrão) para procurar em .specs/features/*/plan.md
 //   (tlc-plan), ou "none" para revisar sem plano.
+// - tier: "auto" (o padrão) escolhe o painel pelas linhas de produção alteradas; "full" força os
+//   4 revisores; "small" força os 2 do painel pequeno.
 // - called_by: nome do workflow que chamou este, registrado no relatório de avaliação.
 // O dev-flow e o tlc-dev-flow chamam este workflow com workflow(). O aninhamento
 // só vai até um nível, então este script não pode chamar workflow().
@@ -29,6 +31,11 @@ const planArg = String(input.plan ?? '').trim()
 // Sem plan, procura o plano como no "auto": um revisor sem o plano reporta como defeito o que o
 // plano decidiu. "none" desliga a busca.
 const findPlan = planArg === '' || planArg === 'auto'
+const TIERS = ['auto', 'full', 'small']
+const tierArg = String(input.tier ?? 'auto').trim().toLowerCase() || 'auto'
+if (!TIERS.includes(tierArg)) {
+  throw new Error(`tier inválido em args: "${input.tier}". Use ${TIERS.map((t) => `"${t}"`).join(', ')}.`)
+}
 const workflowName = input.called_by ? `code-review-flow (chamado pelo ${input.called_by})` : 'code-review-flow'
 
 // Sufixo dos relatórios: número do PR — Azure DevOps (.../pullrequest/1234),
@@ -60,6 +67,19 @@ const issuePath = `${workDir}/issue.md`
 const ciPath = `${workDir}/ci.md`
 const headTree = `${workDir}/head`
 
+// Linhas de produção = adicionadas + removidas fora de testes, docs, snapshots e lockfiles.
+// A conta é um comando fixo, e não o julgamento do agente: o script não lê o diff, e o número
+// precisa ser o mesmo que mediu os PRs da série histórica (ver SMALL_TIER_MAX).
+const PROD_EXCLUDES = [
+  '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/__snapshots__/**', '**/doc/**', '**/docs/**',
+  '**/.specs/**', '**/.plans/**', '**/.claude/**', '**/*.test.*', '**/*.spec.*', '**/*_test.*', '**/test_*.py',
+  '**/conftest.py', '**/*.md', '**/*.mdx', '**/*.snap', '**/*.lock', '**/package-lock.json', '**/pnpm-lock.yaml',
+]
+const prodLinesCmd =
+  'git diff --numstat <merge_base> <head_sha> -- . ' +
+  PROD_EXCLUDES.map((glob) => `':(exclude,glob,icase)${glob}'`).join(' ') +
+  ` | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }'`
+
 const PLAN_PROPERTIES = {
   plan_path: { type: 'string', description: 'Path absoluto do plan.md da feature, ou "" quando nenhum corresponde ao PR' },
   plan_match: { type: 'string', description: 'Como o plano foi associado ao PR (ex.: "DEV-322 no título do plano"), ou o motivo de não haver plano' },
@@ -75,6 +95,7 @@ const SETUP_SCHEMA = {
     head_sha: { type: 'string', description: 'SHA completo do head do PR' },
     merge_base: { type: 'string', description: 'SHA completo de git merge-base base_sha head_sha' },
     diff_path: { type: 'string', description: 'Path absoluto do diff salvo' },
+    prod_lines: { type: 'integer', description: 'O número que o comando de contagem do passo (4) imprimiu' },
     head_tree: { type: 'string', description: 'Path absoluto do worktree destacado no head_sha' },
     standards_files: {
       type: 'array',
@@ -91,7 +112,7 @@ const SETUP_SCHEMA = {
     ...(findPlan ? PLAN_PROPERTIES : {}),
   },
   required: [
-    'title', 'base_branch', 'head_branch', 'base_sha', 'head_sha', 'merge_base', 'diff_path',
+    'title', 'base_branch', 'head_branch', 'base_sha', 'head_sha', 'merge_base', 'diff_path', 'prod_lines',
     'head_tree', 'standards_files', 'ci_path', 'ci_note', 'issue_id', 'issue_tracker', 'issue_path', 'issue_note',
     ...(findPlan ? Object.keys(PLAN_PROPERTIES) : []),
   ],
@@ -108,6 +129,7 @@ const pr = await agent(
     '(3) head_sha = o commit de head informado pelo PR (confirme com `git cat-file -t <sha>`); base_sha = `git rev-parse origin/<base>`; ' +
     'merge_base = `git merge-base <base_sha> <head_sha>`. ' +
     `(4) Salve \`git diff <merge_base> <head_sha>\` em "${diffPath}" (crie o diretório). ` +
+    `Conte as linhas de produção alteradas com este comando, copiado como está, e retorne em prod_lines o número que ele imprime: \`${prodLinesCmd}\`. ` +
     `(5) Crie a cópia do head que todos os revisores vão ler: \`git worktree remove --force "${headTree}" 2>/dev/null; git worktree prune; ` +
     `git worktree add --detach "${headTree}" <head_sha>\`, e retorne o path em head_tree. ` +
     '(6) Liste em standards_files os arquivos que dizem como o código deste repositório deve ser, como existem no head: ' +
@@ -289,7 +311,30 @@ const REVIEWERS = [
       'com o veredito, a tabela de achados (severidade, arquivo:linha, evidência e correção sugerida), o research log e os checks rodados. ',
   },
 ]
-const REVIEWER_KEYS = REVIEWERS.map((r) => r.key)
+
+// O painel acompanha o tamanho do diff. Nos 47 PRs revisados pelos 4 revisores entre 2026-10-28
+// e 2026-11-27 (~/.claude/review-evals), thermos + matt-code-review foi o melhor par em todo
+// corte testado. Nos 15 PRs com menos de 200 linhas de produção, o par apontou 87 dos 94
+// achados procedentes (92%), e os 7 que só /code-review ou the-judge apontaram eram todos de
+// severidade baixa ou nit. De 200 a 499 linhas (7 PRs) o par perderia 10 de 75, também todos
+// baixa ou nit; a partir de 500 linhas ele perderia achados de severidade média e alta
+// (2 em 10 PRs de 500 a 999 linhas, 11 em 15 PRs com 1000+), então o painel completo fica.
+// Um relatório de painel pequeno não mede os outros dois revisores: para rever o corte, use
+// os relatórios de painel completo.
+const SMALL_TIER_MAX = 200
+const SMALL_TIER_KEYS = ['thermos', 'matt-code-review']
+const prodLines = Number.isInteger(pr.prod_lines) && pr.prod_lines >= 0 ? pr.prod_lines : null
+const tier = tierArg !== 'auto' ? tierArg : prodLines !== null && prodLines < SMALL_TIER_MAX ? 'small' : 'full'
+const tierReason =
+  tierArg !== 'auto'
+    ? 'tier informado em args'
+    : prodLines === null
+      ? 'o Setup não contou as linhas de produção'
+      : `${prodLines} linhas de produção alteradas, corte em ${SMALL_TIER_MAX}`
+const PANEL = tier === 'small' ? REVIEWERS.filter((r) => SMALL_TIER_KEYS.includes(r.key)) : REVIEWERS
+const REVIEWER_KEYS = PANEL.map((r) => r.key)
+const panelLine = `${tier} (${tierReason}): ${REVIEWER_KEYS.join(', ')}`
+log(`Painel ${panelLine}`)
 
 // Relatórios de avaliação dos revisores ficam fora do projeto e fora de /tmp: são
 // dados sobre as skills de review (Dev-OS), acumulados entre projetos para medir
@@ -320,7 +365,7 @@ const reviewPrompt = (r) => {
 // Barreira proposital: a consolidação precisa de TODOS os relatórios juntos.
 const reviews = (
   await parallel(
-    REVIEWERS.map((r) => () =>
+    PANEL.map((r) => () =>
       agent(
         reviewPrompt(r),
         { label: `review:${r.key}`, phase: 'Code Review', model: 'opus', effort: 'high', schema: REPORT_SCHEMA },
@@ -330,7 +375,7 @@ const reviews = (
 ).filter(Boolean)
 
 if (reviews.length === 0) throw new Error('Nenhum revisor retornou relatório.')
-if (reviews.length < REVIEWERS.length) log(`Atenção: apenas ${reviews.length}/${REVIEWERS.length} revisores concluíram.`)
+if (reviews.length < PANEL.length) log(`Atenção: apenas ${reviews.length}/${PANEL.length} revisores concluíram.`)
 
 const reportPaths = reviews.map((r) => r.report_path)
 log(`Relatórios de revisão: ${reportPaths.join(' | ')}`)
@@ -369,7 +414,7 @@ const consolidated = await agent(
     `Salve o relatório consolidado em "/tmp/relatorio-consolidado-${prId}.md", com o commit revisado (head ${short(pr.head_sha)}, merge-base ${short(pr.merge_base)}) no cabeçalho. ` +
     'Em seguida crie um breve relatório de avaliação dos revisores em markdown, usado para medir no longo prazo a eficácia de cada skill de review, ' +
     `salvo em "${EVAL_DIR}/<repo>-pr-${prId}.md" (<repo> = basename de \`git rev-parse --show-toplevel\`; crie o diretório se não existir), contendo: ` +
-    `(1) cabeçalho com PR, commit revisado (${short(pr.head_sha)}), data (\`date +%Y-%m-%d\`), workflow (${workflowName}), issue (${pr.issue_id || 'nenhuma'}), plano (${plan.path || 'nenhum'}), revisores e paths dos relatórios de origem; ` +
+    `(1) cabeçalho com PR, commit revisado (${short(pr.head_sha)}), data (\`date +%Y-%m-%d\`), workflow (${workflowName}), issue (${pr.issue_id || 'nenhuma'}), plano (${plan.path || 'nenhum'}), linhas de produção alteradas (${prodLines ?? 'não contadas'}), painel (${panelLine}), revisores e paths dos relatórios de origem; ` +
     '(2) tabela com todos os achados: ID, título curto, severidade, arquivo, revisores e tipo (comum = apontado por 2+ revisores; único = por 1); ' +
     '(3) seção "Achados em comum" com os achados apontados por mais de um revisor; ' +
     '(4) seção "Achados únicos" agrupada por revisor. ' +
@@ -437,7 +482,7 @@ const softAgent = async (prompt, opts) => {
 
 const finalReview = await softAgent(
   `Você executa a etapa "Final Review" do workflow ${workflowName}, que o usuário pediu para ` +
-    `rodar sobre o PR ${prRef}. ${REVIEWERS.length} revisores independentes produziram o relatório consolidado ` +
+    `rodar sobre o PR ${prRef}. ${PANEL.length} revisores independentes produziram o relatório consolidado ` +
     `em ${consolidated.report_path}. ` +
     `Os revisores analisaram o commit ${pr.head_sha} (merge-base ${pr.merge_base}; diff em "${pr.diff_path}"). ` +
     (pr.issue_path
@@ -526,7 +571,7 @@ const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s
 function buildEvalSections(findings, verdicts, stageTitle) {
   const byId = new Map(verdicts.map((v) => [normId(v.id), v]))
   const stats = Object.fromEntries(
-    REVIEWERS.map((r) => [r.key, { total: 0, common: 0, unique: 0, uniqueAccepted: 0, procedente: 0, improcedente: 0, nao_verificavel: 0 }]),
+    PANEL.map((r) => [r.key, { total: 0, common: 0, unique: 0, uniqueAccepted: 0, procedente: 0, improcedente: 0, nao_verificavel: 0 }]),
   )
   const rows = findings.map((f) => {
     const v = byId.get(normId(f.id))
@@ -545,7 +590,7 @@ function buildEvalSections(findings, verdicts, stageTitle) {
   })
   const missing = findings.filter((f) => !byId.has(normId(f.id))).map((f) => f.id)
   const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : 'n/d')
-  const statRows = REVIEWERS.map((r) => {
+  const statRows = PANEL.map((r) => {
     const s = stats[r.key]
     return `| ${r.key} | ${s.total} | ${s.common} | ${s.unique} | ${s.procedente} | ${s.improcedente} | ${s.nao_verificavel} | ${pct(s.procedente, s.procedente + s.improcedente)} | ${s.uniqueAccepted} |`
   })
@@ -561,7 +606,10 @@ function buildEvalSections(findings, verdicts, stageTitle) {
     '## Eficácia por revisor',
     '',
     'Precisão = procedentes / (procedentes + improcedentes); não verificáveis ficam fora da conta. ' +
-      '"Únicos procedentes" = achados que só esse revisor apontou e foram aceitos (o que se perderia sem ele).',
+      '"Únicos procedentes" = achados que só esse revisor apontou e foram aceitos (o que se perderia sem ele).' +
+      (PANEL.length < REVIEWERS.length
+        ? ` Painel de ${PANEL.length} revisores: "único" aqui é único entre ${PANEL.length}, e não se compara com o do painel de ${REVIEWERS.length}.`
+        : ''),
     '',
     '| Revisor | Achados | Em comum | Únicos | Procedentes | Improcedentes | Não verificáveis | Precisão | Únicos procedentes |',
     '|---|---|---|---|---|---|---|---|---|',
@@ -590,7 +638,7 @@ if (!evalReport?.report_path) {
   log(`Avaliação dos revisores: ${evalReport.report_path}`)
   log(
     'Eficácia: ' +
-      REVIEWERS.map((r) => {
+      PANEL.map((r) => {
         const s = evaluation.stats[r.key]
         return `${r.key} ${s.procedente}/${s.total} procedentes (${s.unique} únicos, ${s.uniqueAccepted} únicos procedentes)`
       }).join(' | '),
@@ -617,6 +665,7 @@ return {
     plan_path: plan.path || null,
     judged_sha: finalReview?.judged_sha ?? null,
   },
+  review_panel: { tier, reason: tierReason, prod_lines: prodLines, reviewers: REVIEWER_KEYS },
   review_reports: reportPaths,
   consolidated_report: consolidated.report_path,
   final_review: finalReview,

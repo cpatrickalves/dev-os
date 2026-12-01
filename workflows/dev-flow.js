@@ -1,8 +1,8 @@
 export const meta = {
   name: 'dev-flow',
-  version: '1.0.0',
+  version: '1.1.0',
   description: 'Fluxo de desenvolvimento: implementação do plano → code review com os revisores do code-review-flow → correções no PR → auditoria de docs',
-  whenToUse: 'Quando existir um plano de implementação em markdown pronto para executar de ponta a ponta. Uso: Workflow({name: "dev-flow", args: "/path/do/plano.md"})',
+  whenToUse: 'Quando existir um plano de implementação em markdown pronto para executar de ponta a ponta. Uso: Workflow({name: "dev-flow", args: "/path/do/plano.md"}) ou args: {plan, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Development', detail: 'implementa o plano, commita e abre PR para a branch dev', model: 'sonnet' },
     { title: 'Code Review', detail: 'roda o code-review-flow sobre o PR, com o plano e a issue: revisores, consolidação, Final Review (vereditos) e avaliação dos revisores' },
@@ -11,8 +11,10 @@ export const meta = {
   ],
 }
 
-// O input é o path do plano de implementação (string ou {plan: "..."}).
+// O input é o path do plano de implementação (string ou {plan: "...", review_tier?}).
+// review_tier vai para o code-review-flow como tier: "full" força os 4 revisores num diff pequeno.
 const planPath = typeof args === 'string' ? args.trim() : args?.plan
+const reviewTier = typeof args === 'string' ? 'auto' : args?.review_tier ?? 'auto'
 if (!planPath) {
   throw new Error('Informe o path do plano de implementação em args, ex.: args: "/path/do/plano.md"')
 }
@@ -67,6 +69,7 @@ const review = await workflow('code-review-flow', {
   pr: dev.pr_url,
   issue: dev.issue ?? '',
   plan: planPath,
+  tier: reviewTier,
   called_by: 'dev-flow',
 })
 const finalReport = review.final_review?.markdown_path

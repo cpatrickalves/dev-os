@@ -1,9 +1,9 @@
 export const meta = {
   name: 'tlc-dev-flow',
-  version: '2.3.0',
+  version: '2.4.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado da tlc-plan: tlc-implement → Verifier independente → PR → code review com o plano → correções pela tlc-implement → auditoria de docs → Verifier dos checks novos e round 2 das telas → gate final → logbook',
   whenToUse:
-    'Quando existir um .specs/features/<feature>/plan.md aprovado pela tlc-plan (linha **Approved**) para executar de ponta a ponta. Sem plano tlc, use dev-flow. Uso: Workflow({name: "tlc-dev-flow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?}',
+    'Quando existir um .specs/features/<feature>/plan.md aprovado pela tlc-plan (linha **Approved**) para executar de ponta a ponta. Sem plano tlc, use dev-flow. Uso: Workflow({name: "tlc-dev-flow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Implement', detail: 'uma etapa própria confere a árvore limpa fora de .specs/ e para o fluxo se ela não estiver; depois, tlc-implement sobre o plano aprovado: checks, build e check_proofs.py verde; só commits locais', model: 'opus' },
     { title: 'Verify', detail: 'Verifier (verify.md) e, quando um critério cita uma captura, o sub-agente de telas (verify-screens.md), como agentes novos do workflow', model: 'opus' },
@@ -29,6 +29,8 @@ if (!planPath) {
 }
 const issueArg = String(input.issue ?? '').trim()
 const base = String(input.base ?? '').trim()
+// Vai para o code-review-flow como tier: "full" força os 4 revisores num diff pequeno.
+const reviewTier = input.review_tier ?? 'auto'
 // O script não roda git: sem base, o agente lê a branch alvo nas convenções do repositório.
 // A branch padrão do remoto nem sempre recebe os PRs (ex.: padrão prod, PRs para dev).
 const baseRef = base
@@ -1063,6 +1065,7 @@ try {
     pr: pr.pr_url,
     issue,
     plan: planPath,
+    tier: reviewTier,
     called_by: 'tlc-dev-flow',
   })
 } catch (err) {
