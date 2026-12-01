@@ -1,9 +1,9 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '1.0.0',
+  version: '1.2.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR',
   whenToUse:
-    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean (linha **Approved**), com o request.md ao lado, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?}',
+    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean (linha **Approved**), com o request.md ao lado, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved** e o request.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
     { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído e escreve o review.md; roda uma vez por feature', model: 'opus' },
@@ -31,6 +31,8 @@ if (!/(^|\/)plan\.md$/.test(planPath)) {
 }
 const issueArg = String(input.issue ?? '').trim()
 const base = String(input.base ?? '').trim()
+// Vai para o code-review-flow como tier: "full" força os 4 revisores num diff pequeno.
+const reviewTier = input.review_tier ?? 'auto'
 // O script não roda git: sem base, o agente lê a branch alvo nas convenções do repositório.
 // A branch padrão do remoto nem sempre recebe os PRs (ex.: padrão prod, PRs para dev).
 const baseRef = base
@@ -271,7 +273,6 @@ const buildReport = (result, d) => {
     ...(review
       ? [
           `- Relatório final do code review: ${review.final_review?.markdown_path || 'a Final Review não concluiu'}`,
-          `- HTML: ${review.final_review?.html_path || 'n/d'}`,
           `- Relatório consolidado: ${review.consolidated_report || 'n/d'}`,
           `- Avaliação dos revisores: ${review.reviewers_evaluation || 'n/d'}`,
           '',
@@ -821,7 +822,7 @@ if (build.has_screens && !pr.captures_published) {
 }
 if (pr.issue_comment) log(`Issue ${issue}: ${pr.issue_comment}`)
 if (!ready) {
-  // O code review de quatro revisores não roda sobre trabalho que a própria skill não daria por entregue.
+  // O code review não roda sobre trabalho que a própria skill não daria por entregue.
   const retomar = `Rodar o workflow ${WORKFLOW} de novo sobre ${planPath}: ele retoma pelos arquivos da feature e pelo git, sem refazer o que já tem commit.`
   needUser('action', 'PR', `Fechar o que falta antes do code review: ${notReady.join('; ')}.`, { recommendation: retomar })
   return await fail(`PR em draft, sem code review: ${notReady.join('; ')}.`, { build, review, review_on_disk: reviewOnDisk, fix, pr })
@@ -830,12 +831,13 @@ if (pr.draft) needUser('action', 'PR', `Tirar o PR ${pr.pr_url} do draft: a revi
 
 // ── Etapa 5: Code Review ────────────────────────────────────────────────────
 // O plano vai direto para o code-review-flow, sem a busca "auto": o path já é conhecido.
+// Sem a versão HTML do relatório: aqui quem lê o relatório final é a etapa PR Fixes, pelo markdown.
 phase('Code Review')
 
 let codeReview = null
 let reviewError = 'não devolveu resultado'
 try {
-  codeReview = await workflow('code-review-flow', { pr: pr.pr_url, issue, plan: planPath, called_by: WORKFLOW })
+  codeReview = await workflow('code-review-flow', { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, html: false, called_by: WORKFLOW })
 } catch (err) {
   reviewError = String(err?.message ?? err)
 }
