@@ -182,7 +182,7 @@ Each script carries `version: 'X.Y.Z'` in its `meta`, raised by every commit tha
 
 `dev-flow`, `tlc-dev-flow` and `tlc-spec-lean-workflow` run `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; each takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
 
-All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
+The final report's HTML uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
 
 ### Output Styles
 

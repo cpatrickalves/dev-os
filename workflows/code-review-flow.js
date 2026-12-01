@@ -1,13 +1,13 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '2.0.0',
+  version: '2.1.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
   phases: [
     { title: 'Setup', detail: 'resolve o PR uma única vez: branches, commits base/head fixados, diff salvo, uma cópia do head, as linhas de produção alteradas, o estado da CI, os padrões de código do repositório, a issue (com os comentários e as relacionadas) lida do tracker do projeto e o plano da feature, compartilhados com todos os revisores', model: 'sonnet' },
     { title: 'Code Review', detail: 'os revisores do painel em paralelo (2 num diff pequeno, 4 nos demais, todos Opus), e consolidação dos relatórios' },
-    { title: 'Final Review', detail: 'verificadores em paralelo julgam os achados contra o código do PR, em lotes de até 10, e um redator gera o relatório final em markdown + HTML (html-anything) em .claude/reviews/', model: 'opus' },
+    { title: 'Final Review', detail: 'verificadores em paralelo julgam os achados contra o código do PR, em lotes de até 10, e um redator gera o relatório final em markdown + HTML (identidade visual da tlc-plan-view) em .claude/reviews/', model: 'opus' },
     { title: 'Review Eval', detail: 'cruza os vereditos com os achados de cada revisor e grava o relatório de avaliação (eficácia das skills de review)', model: 'sonnet' },
   ],
 }
@@ -697,6 +697,71 @@ for (const q of userQuestions) {
 }
 if (userQuestions.length) log(`Perguntas para o usuário: ${userQuestions.map((q) => `${q.finding_id}: ${q.what}`).join(' | ')}`)
 
+// O HTML do relatório tem uma identidade fixa, a da tlc-plan-view (paleta Gelo, placas retas,
+// Outfit e Martian Mono). Com a skill html-anything o estilo era escolhido a cada execução, entre
+// 17 sistemas, e dois relatórios saíam com caras diferentes. O CSS abaixo é uma cópia proposital
+// do skeleton.html daquela skill: uma mudança lá não deve quebrar esta página.
+const REPORT_CSS = `
+:root { color-scheme: light dark;
+  --background: light-dark(#e8edf1, #0e1822); --card: light-dark(#f7f9fb, #152230); --foreground: light-dark(#13212f, #f3f3ec);
+  --muted-foreground: light-dark(#4e596c, #9ca6b8); --muted: light-dark(#d9e1e8, #1d2d3f); --border: light-dark(#c5d0da, #26384b);
+  --accent: light-dark(#9edcf1, #a8e4f5); --accent-foreground: light-dark(#13212f, #0e1822); --accent-ink: light-dark(#0b6688, #a8e4f5);
+  --accent-soft: light-dark(color-mix(in oklab, #9edcf1 35%, #f7f9fb), color-mix(in oklab, #a8e4f5 14%, #152230));
+  --shadow: light-dark(rgb(19 33 47 / .85), rgb(243 243 236 / .28));
+  --box-line: light-dark(color-mix(in oklab, #4e596c 70%, #c5d0da), color-mix(in oklab, #9ca6b8 50%, #26384b));
+  --warning: light-dark(#8a4b00, #f2b45a); --danger: light-dark(#b42318, #ff8f85);
+  --sans: Outfit, ui-sans-serif, system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--sans); font-size: 16px; line-height: 1.55; font-variant-numeric: tabular-nums; color: var(--foreground); background: var(--background); }
+a { color: var(--accent-ink); text-underline-offset: 3px; }
+code { font-family: var(--mono); font-size: .8em; background: var(--muted); padding: 1px 5px; overflow-wrap: anywhere; }
+pre { font-family: var(--mono); font-size: 13px; background: var(--card); border: 1.5px solid var(--border); padding: 12px 14px; overflow-x: auto; margin: 10px 0; }
+pre code { background: none; padding: 0; font-size: inherit; }
+#rv-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; padding: 12px 28px; background: var(--card); border-bottom: 2px solid var(--border); }
+#rv-header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+#rv-header .meta { color: var(--muted-foreground); font-size: 13px; }
+main { padding: 28px 44px 80px; max-width: 920px; margin: 0 auto; }
+section { margin: 0 0 48px; }
+h2 { font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; margin: 0 0 14px; }
+h3 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+.summary { background: var(--card); border: 2px solid var(--foreground); box-shadow: 4px 4px 0 0 var(--shadow); padding: 20px 24px; }
+.tiles { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; }
+.tile { border: 1.5px solid var(--box-line); padding: 8px 14px; min-width: 110px; }
+.tile b { display: block; font-size: 26px; font-weight: 600; line-height: 1.1; }
+.tile span { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+.finding { background: var(--card); border: 1.5px solid var(--box-line); padding: 14px 16px; margin: 0 0 16px; scroll-margin-top: 70px; }
+.finding > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.finding .id { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--accent-ink); }
+.finding .file { margin-left: auto; }
+.finding p { margin: 0 0 8px; max-width: 76ch; }
+.sev { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border: 1.5px solid currentColor; }
+.sev.alta { color: var(--danger); } .sev.media { color: var(--warning); } .sev.baixa { color: var(--muted-foreground); }
+.fix { background: var(--accent-soft); border: 1.5px dashed var(--accent-ink); padding: 10px 14px; margin-top: 10px; font-size: 15px; }
+.fix > strong:first-child { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); display: block; margin-bottom: 4px; }
+.attention { border: 1.5px solid var(--warning); border-left-width: 5px; background: var(--card); padding: 12px 16px; margin: 0 0 14px; }
+.attention > strong:first-child { color: var(--warning); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; background: var(--card); }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1.5px solid var(--border); }
+th { font-weight: 600; background: var(--muted); }
+@media (max-width: 860px) { main { padding: 20px 16px 60px; } #rv-header { padding: 10px 16px; } .finding .file { margin-left: 0; } }
+`
+const REPORT_MARKUP =
+  '<header id="rv-header"><h1>Review do PR …</h1><span class="meta">commit revisado … · data …</span></header>\n' +
+  '<main>\n' +
+  '<section class="summary"><h2>Resumo</h2><p>…</p><div class="tiles"><div class="tile"><b>7</b><span>a corrigir</span></div>…</div></section>\n' +
+  '<section><h2>Itens a corrigir</h2>\n' +
+  '  <article class="finding" id="f01"><header><span class="sev alta">Alta</span><span class="id">F01</span><h3>Título</h3><code class="file">src/x.py:42</code></header>\n' +
+  '    <p>O problema.</p><pre><code>trecho</code></pre><div class="fix"><strong>Correção</strong>O que mudar.</div></article>\n' +
+  '</section>\n' +
+  '<section><h2>Perguntas para o usuário</h2><div class="attention"><strong>F03: o que decidir</strong><p>caso concreto</p><p>recomendação</p></div></section>\n' +
+  '</main>'
+// As fontes ficam embutidas quando a tlc-plan-view está instalada; sem ela, a página usa a pilha de fallback.
+const htmlPath = `${reviewDir}/pr-review-${prId}.html`
+const embedFontsCmd =
+  'for d in .claude/skills ~/.claude/skills; do f="$d/tlc-plan-view/assets/fonts"; [ -f "$f/outfit-variable-latin.woff2" ] && ' +
+  `F="$f" node -e 'const fs=require("fs");const p=process.argv[1];const face=(n,f,w)=>"@font-face{font-family:\\""+n+"\\";src:url(data:font/woff2;base64,"+fs.readFileSync(process.env.F+"/"+f).toString("base64")+") format(\\"woff2\\");font-weight:"+w+";font-display:swap}";` +
+  `fs.writeFileSync(p,fs.readFileSync(p,"utf8").replace("/*FONTS*/",()=>face("Outfit","outfit-variable-latin.woff2","100 900")+face("Martian Mono","martian-mono-variable-latin.woff2","100 800")))' "${htmlPath}" && break; done`
+
 // O redator não julga: recebe os vereditos prontos e escreve os dois arquivos.
 const verdictById = new Map(verdicts.map((v) => [normId(v.id), v]))
 const judgedRows = findings.map((f) => {
@@ -731,10 +796,16 @@ const written =
           '(6) "Pré-existentes (fora deste PR)": a seção "Pré-existentes" do relatório consolidado, copiada. ' +
           'Omita a seção que ficar vazia. Os achados improcedentes ficam fora do relatório. ' +
           `Se o git não ignora "${reviewDir}/" (git check-ignore -q ${reviewDir}/x falha), acrescente a linha "${reviewDir}/" ao arquivo indicado por git rev-parse --git-path info/exclude, que vale só neste clone. ` +
-          `Em seguida use a skill html-anything para gerar a versão HTML na mesma pasta, "${reviewDir}/pr-review-${prId}.html". ` +
+          `Em seguida grave a versão HTML em "${htmlPath}", um arquivo só, sem recurso externo, com as mesmas seções e o mesmo conteúdo do markdown. ` +
+          'O arquivo é: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>…</title><style>/*FONTS*/` ' +
+          'seguido do CSS do bloco REPORT_CSS abaixo, copiado como está, `</style></head><body>`, o corpo no formato do bloco REPORT_MARKUP abaixo e `</body></html>`. ' +
+          'O corpo usa só as classes do REPORT_MARKUP: um `article.finding` por item a corrigir, com a severidade em `.sev`, o trecho de código em `<pre><code>` e a correção em `.fix`; ' +
+          '`.attention` para cada decisão a rever, pergunta e não verificável; uma tabela para os pré-existentes. Escape `<` e `&` no texto. ' +
+          `Depois de gravar, embuta as fontes com este comando, copiado como está: \`${embedFontsCmd}\`. ` +
           'Este workflow não altera o PR: nenhum commit, push ou comentário — apenas os dois arquivos de relatório. ' +
           'Retorne os dois paths e, em summary, quantos achados são procedentes, improcedentes e não verificáveis, e os itens de severidade alta.\n\n' +
-          JSON.stringify({ findings: judgedRows, user_questions: userQuestions }, null, 1),
+          JSON.stringify({ findings: judgedRows, user_questions: userQuestions }, null, 1) +
+          `\n\nREPORT_CSS:\n${REPORT_CSS}\nREPORT_MARKUP:\n${REPORT_MARKUP}`,
         {
           label: 'final-report',
           phase: 'Final Review',
@@ -744,7 +815,7 @@ const written =
             type: 'object',
             properties: {
               markdown_path: { type: 'string', description: 'Path do relatório final em markdown em .claude/reviews/' },
-              html_path: { type: 'string', description: 'Path da versão HTML gerada pela skill html-anything' },
+              html_path: { type: 'string', description: 'Path da versão HTML do relatório' },
               summary: { type: 'string', description: 'Resumo do julgamento dos achados (procedentes vs. descartados)' },
             },
             required: ['markdown_path', 'summary'],
