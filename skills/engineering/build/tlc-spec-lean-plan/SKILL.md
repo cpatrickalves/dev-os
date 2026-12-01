@@ -1,10 +1,10 @@
 ---
 name: tlc-spec-lean-plan
-description: Plan an issue with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts tlc-spec-lean-workflow.
+description: Plan an issue with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts tlc-spec-lean-workflow, recording in the logbook where the work stands.
 argument-hint: "<issue id or URL> [base branch]"
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # TLC Spec Lean: plan an issue
@@ -38,7 +38,12 @@ things differ here:
 
 ## 3. Grill or approve
 
-With the plan presented, ask what comes next with AskUserQuestion:
+The first time the plan is presented, invoke the `logbook` skill before asking anything: the
+logbook is where the user finds, in a later session, where this work stopped, and a session often
+ends at the question. Its entry for this issue carries the path of `plan.md` and one open item,
+to approve the plan.
+
+Then ask what comes next with AskUserQuestion:
 
 1. **Grill with docs**: the terminal interview. `/grill-with-docs` is user-invoked, so invoke the
    two skills it runs, `grilling` and `domain-modeling`, on `plan.md`.
@@ -52,8 +57,10 @@ change it and ask again. Only option 3 leaves this step.
 
 ## 4. Hand over
 
-This skill ends at the approval: Build and Review run in the workflow's own agents. End the turn
-with the command, filled in, in a code block:
+This skill ends at the approval: Build and Review run in the workflow's own agents. Invoke
+`logbook` again: the entry now says the plan is approved, and its open item becomes starting the
+workflow, with the command below under it. Then end the turn with the day's block and, below it,
+the command, filled in, in a code block:
 
 ```
 Workflow({name: "tlc-spec-lean-workflow", args: {plan: "<absolute path to plan.md>", issue: "<issue id>", base: "<base branch>"}})

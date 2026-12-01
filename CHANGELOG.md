@@ -147,6 +147,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `/tlc-spec-lean-plan` 1.1.0 records in the logbook where the work stands,
+  at the two points where a session ends: when the plan is first presented
+  (the plan's path and an open item to approve it) and at the hand over (the
+  plan approved and an open item to start the workflow, with the command).
 - `tlc-plan-view` 1.2.2 names `tlc-spec-lean` beside `tlc-plan` as the
   skill whose `plan.md` it reads; the two write the same sections, and the
   build script is unchanged.
