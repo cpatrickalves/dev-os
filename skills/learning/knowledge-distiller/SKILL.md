@@ -3,7 +3,7 @@ name: knowledge-distiller
 description: Destila input bruto (transcrição, artigo, palestra, notas, trecho de livro) em documento de conhecimento em PT-BR, fiel ao autor. Use quando o usuário pedir para destilar ou sintetizar um conteúdo para estudar ou reconsultar.
 disable-model-invocation: true
 metadata:
-  version: "1.3.0"
+  version: "2.0.0"
 ---
 
 # Destilador de conhecimento

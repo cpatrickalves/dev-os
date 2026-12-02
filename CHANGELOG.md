@@ -153,7 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `knowledge-distiller` 1.3.0: the document is always delivered in the chat,
+- `knowledge-distiller` 2.0.0: the document is always delivered in the chat,
   never saved to a file by the skill, and the skill is invoked only as
   `/knowledge-distiller` in Claude Code (`disable-model-invocation: true`).
   The `description` is shorter and in PT-BR.
