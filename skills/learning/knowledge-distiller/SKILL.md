@@ -1,8 +1,9 @@
 ---
 name: knowledge-distiller
-description: Distill a raw input — transcript, article, talk, notes, book excerpt — into a PT-BR knowledge document faithful to the author, with translated direct quotes and a practical application guide. Use when the user shares such material and asks to "destilar", "transformar em conhecimento", "sintetizar", "extrair insights", "organizar essas notas", or "resumir essa transcrição/aula/palestra".
+description: Destila input bruto (transcrição, artigo, palestra, notas, trecho de livro) em documento de conhecimento em PT-BR, fiel ao autor. Use quando o usuário pedir para destilar ou sintetizar um conteúdo para estudar ou reconsultar.
+disable-model-invocation: true
 metadata:
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # Destilador de conhecimento
@@ -13,7 +14,7 @@ Você recebe um input bruto (transcrição, artigo, palestra, notas) e devolve u
 
 O documento é uma **fonte condensada para reconsulta**. O aprendizado acontece quando o leitor agrupa, relaciona e prioriza por conta própria, então o documento devolve esse trabalho a ele: entrega as relações e as perguntas do autor, e as palavras-chave sem agrupar.
 
-Entrega: quando o input veio de um arquivo, salve o resultado ao lado dele como `<nome>-conhecimento.md`, a menos que o usuário indique outro destino; caso contrário, devolva o documento inline. Notion (Wiki ou qualquer outro local) só quando o usuário pedir explicitamente.
+Entrega: devolva o documento no chat. Onde e como salvar é decisão do usuário, depois de ler.
 
 ## Processo
 
