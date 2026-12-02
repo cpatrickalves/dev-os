@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `scripts/build-plugin.sh`: builds the claude.ai plugin of
+  `knowledge-distiller` from its `SKILL.md`, as
+  `dist/knowledge-distiller-<version>.zip`. The copy drops
+  `disable-model-invocation`, which the claude.ai upload may refuse. The zip
+  is uploaded by hand. Requires `zip`.
+
 - `tlc-spec-lean` (`skills/engineering/build/`, global): third-party copy of
   the Tech Leads Club skill at 3.2.0, unchanged. It is the skill upstream
   keeps working on; `tlc-plan` and `tlc-implement` stay for the features
@@ -146,6 +152,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the manual rendered inside the application.
 
 ### Changed
+
+- `knowledge-distiller` 1.3.0: the document is always delivered in the chat,
+  never saved to a file by the skill, and the skill is invoked only as
+  `/knowledge-distiller` in Claude Code (`disable-model-invocation: true`).
+  The `description` is shorter and in PT-BR.
 
 - `/tlc-spec-lean-plan` 1.1.0 records in the logbook where the work stands,
   at the two points where a session ends: when the plan is first presented
