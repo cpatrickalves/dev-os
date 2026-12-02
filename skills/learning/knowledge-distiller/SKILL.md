@@ -3,7 +3,7 @@ name: knowledge-distiller
 description: Destila input bruto (transcrição, artigo, palestra, notas, trecho de livro) em documento de conhecimento em PT-BR, fiel ao autor. Use quando o usuário pedir para destilar ou sintetizar um conteúdo para estudar ou reconsultar.
 disable-model-invocation: true
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Destilador de conhecimento
@@ -18,7 +18,7 @@ Entrega: devolva o documento no chat. Onde e como salvar é decisão do usuário
 
 ## Processo
 
-1. **Ler tudo antes de escrever.** Separe o ruído e liste: conceitos, frases impactantes, exemplos/histórias/casos, metodologias/frameworks, termos que o autor cunha ou redefine, objeções que ele responde, relações que ele afirma entre conceitos, obras/pessoas/fontes que ele cita. Concluído quando cada conceito do autor está na lista com **todo o contexto** em que aparece.
+1. **Ler tudo antes de escrever.** Separe o ruído e liste: conceitos, frases impactantes, exemplos/histórias/casos, metodologias/frameworks, termos que o autor cunha ou redefine, objeções que ele responde, relações que ele afirma entre conceitos, **formas** que ele descreve (ver "Diagramas"), obras/pessoas/fontes que ele cita. Concluído quando cada conceito do autor está na lista com **todo o contexto** em que aparece.
 2. **Mapear a estrutura.** Agrupe os conceitos pela similaridade natural do próprio autor, na ordem do pensamento dele. Cada grupo recebe um título **outlier** (fora da curva) em H1, que captura a essência única daquele grupo. Concluído quando cada item da lista pertence a um grupo.
 3. **Escrever as seções.** Concluído quando cada item da lista aparece na sua seção com todo o contexto.
 4. **Escrever o guia prático.** Concluído quando cada recomendação aponta para algo que o autor disse.
@@ -118,6 +118,15 @@ Termos que o autor cunha, metáforas dele e palavras comuns que ele redefine ("p
 
 - **Uma** tradução por termo em todo o documento, com o original entre parênteses na primeira ocorrência: "porta de um sentido" (*one-way door*).
 - Cada termo entra na essência, definido em uma linha com as palavras do autor.
+
+## Diagramas
+
+Um diagrama entra quando o autor descreve uma **forma** que a prosa achata: etapas com desvio ou ciclo, troca entre atores, estados, hierarquia, linha do tempo, comparação em eixos, proporções. Teste: só com o texto, o leitor precisaria reler para montar a figura. Subseção que passa sem reler fica em prosa.
+
+- Bloco `mermaid` logo após o parágrafo que ele ilustra; o parágrafo continua completo sem o diagrama.
+- **Todo nó e toda seta vêm do input**: rótulos no vocabulário do autor, setas só para relações que ele enuncia.
+- Um diagrama cobre uma forma de uma subseção, com até ~12 nós. O mapa do documento inteiro é trabalho do leitor.
+- Qualquer tipo de diagrama do Mermaid vale; escolha o que desenha a forma com menos elementos.
 
 ## Guia prático
 
