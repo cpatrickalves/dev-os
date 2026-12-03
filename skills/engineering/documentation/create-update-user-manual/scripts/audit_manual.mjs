@@ -17,10 +17,13 @@ const USAGE = `Uso: node audit_manual.mjs --manual <pasta> [opções]
   --extra <arquivo>       Outro documento cujos links relativos e âncoras são conferidos (repetível)
   --marker <texto>        Texto exigido em todo capítulo; substitui os padrões (repetível)
   --case-id <regex>       Formato do ID de caso do roteiro (padrão: T-[A-Z]{3}-\\d{2})
+  --image-format <ext>    Formato das imagens: png (padrão) ou webp
   --source <pasta>        Código da interface: lista negritos e citações não encontrados (repetível)
   --allow-placeholders    Aceita marcadores de imagem pendente (fase de escrita)
 `;
 
+const IMAGE_FORMATS = ['png', 'webp'];
+const IMAGE_FILE_RE = /\.(png|webp|jpe?g)$/i;
 const DEFAULT_MARKERS = ['**Para quem:**', '**O que você faz aqui:**', '## Quando pedir ajuda'];
 const SOURCE_EXTENSIONS = new Set(
   '.ts .tsx .js .jsx .mjs .vue .svelte .html .py .rb .php .java .kt .swift .dart .json .yaml .yml .po'.split(' '),
@@ -39,6 +42,7 @@ try {
       extra: { type: 'string', multiple: true, default: [] },
       marker: { type: 'string', multiple: true, default: [] },
       'case-id': { type: 'string', default: 'T-[A-Z]{3}-\\d{2}' },
+      'image-format': { type: 'string', default: 'png' },
       source: { type: 'string', multiple: true, default: [] },
       'allow-placeholders': { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
@@ -52,7 +56,7 @@ if (args.help) {
   console.log(USAGE);
   process.exit(0);
 }
-if (!args.manual) {
+if (!args.manual || !IMAGE_FORMATS.includes(args['image-format'])) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -137,7 +141,8 @@ function checkChapter(file, markers) {
   }
 }
 
-function checkImages(manualDir, files, allowPlaceholders) {
+function checkImages(manualDir, files, allowPlaceholders, format) {
+  const shapeRe = new RegExp(`^img/(\\d{2})/[^/]+\\.${format}$`);
   const referenced = new Set();
   for (const file of files) {
     const text = withoutFences(read(file));
@@ -146,9 +151,9 @@ function checkImages(manualDir, files, allowPlaceholders) {
     for (const [, alt, target] of text.matchAll(/!\[([^\]]*)]\(([^)\s]+)[^)]*\)/g)) {
       referenced.add(target);
       if (!alt.trim()) fail(file, `imagem sem texto alternativo: ${target}`);
-      const shape = /^img\/(\d{2})\/[^/]+\.png$/.exec(target);
+      const shape = shapeRe.exec(target);
       if (!shape) {
-        fail(file, `imagem fora do formato img/NN/slug.png: ${target}`);
+        fail(file, `imagem fora do formato img/NN/slug.${format}: ${target}`);
         continue;
       }
       if (chapterId && shape[1] !== chapterId) fail(file, `imagem de outro capítulo: ${target}`);
@@ -166,7 +171,7 @@ function checkImages(manualDir, files, allowPlaceholders) {
     const chapterDir = path.join(imgDir, chapter);
     if (!statSync(chapterDir).isDirectory()) continue;
     for (const name of readdirSync(chapterDir)) {
-      if (name.endsWith('.png') && !referenced.has(`img/${chapter}/${name}`)) {
+      if (IMAGE_FILE_RE.test(name) && !referenced.has(`img/${chapter}/${name}`)) {
         fail(path.join(chapterDir, name), 'imagem que nenhum capítulo cita');
       }
     }
@@ -298,7 +303,7 @@ const markers = args.marker.length > 0 ? args.marker : DEFAULT_MARKERS;
 const manualFiles = [...(existsSync(readme) ? [readme] : []), ...chapters];
 for (const file of manualFiles) checkManualLinks(file);
 for (const chapter of chapters) checkChapter(chapter, markers);
-checkImages(manualDir, manualFiles, args['allow-placeholders']);
+checkImages(manualDir, manualFiles, args['allow-placeholders'], args['image-format']);
 
 if (existsSync(readme)) {
   const indexLinks = new Set(linkTargets(read(readme)).map((target) => target.split('#')[0]));

@@ -9,7 +9,7 @@ description: >-
   de desenvolvedor (README, ADR, arquitetura), use docs-generator.
 metadata:
   author: Patrick Alves
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Manual de uso
@@ -85,7 +85,7 @@ Critério:
 
 - o comando único gera todas as imagens a partir de um ambiente vazio, e uma segunda rodada também termina sem erro;
 - você abriu cada imagem e conferiu com o texto do capítulo;
-- os marcadores viraram `![texto alternativo](img/NN/slug.png)`, sem `TODO(manual)` restante nos arquivos adaptados.
+- os marcadores viraram `![texto alternativo](img/NN/slug.png)`, ou `.webp` no projeto que audita com `--image-format webp`, sem `TODO(manual)` restante nos arquivos adaptados.
 
 ### 5. Ligar as guardas
 

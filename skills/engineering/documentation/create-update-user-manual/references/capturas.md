@@ -22,6 +22,7 @@ Crie um script no gerenciador de pacotes, como `screenshots:manual`. Exclua a pa
 - **Ordem determinística.** Com `workers: 1`, a ordem declarada dos projetos é a de execução. A jornada que cria dados roda antes da captura que os mostra.
 - **Viewport pelo público do capítulo.** Use celular para jornada feita no celular e computador para painel. Capture a viewport, sem `fullPage`, e role até o elemento principal quando ele estiver abaixo da dobra.
 - **Nomes estáveis:** `img/<NN>/<slug>.png`. O script sobrescreve o arquivo, e a revisão do PR vê o diff.
+- **Formato:** PNG é o padrão. Para WebP (Playwright 1.64 ou mais novo), grave `<slug>.webp` com `type: 'webp', quality: 80` em `capture`, audite com `--image-format webp` e confira se o texto pequeno continua legível. Os docs do GitHub não citam a comparação de WebP no PR.
 - **Dados fictícios únicos.** Capítulo, roteiro e `helpers.ts` contam a mesma história. Mudou em um, mude nos outros.
 - **Capture sem desfazer o caminho.** Fotografe formulários antes de enviar e cancele diálogos depois da captura, para não quebrar o estado da captura seguinte.
 - **Rodada parcial serve só para depurar.** As imagens canônicas saem da rodada completa, porque as contagens dependem da jornada inteira.

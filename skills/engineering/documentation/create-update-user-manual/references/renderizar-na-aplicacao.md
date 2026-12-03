@@ -19,13 +19,13 @@ O exemplo usa Vite e React. Em outra stack, mantenha o mesmo contrato: arquivos 
 ```ts
 const chapters = import.meta.glob('@docs/manual-de-uso/[0-9]*.md', { query: '?raw', import: 'default' });
 const index = import.meta.glob('@docs/manual-de-uso/README.md', { query: '?raw', import: 'default' });
-const images = import.meta.glob('@docs/manual-de-uso/img/**/*.png', { query: '?url', import: 'default', eager: true });
+const images = import.meta.glob('@docs/manual-de-uso/img/**/*.{png,webp}', { query: '?url', import: 'default', eager: true });
 ```
 
 Use `react-markdown` com `remark-gfm`, carregados sob demanda na rota do manual, e estes overrides:
 
 - **link:** `#âncora` fica na página, `README.md` vai para o índice, `NN-*.md` vira navegação interna e o restante abre em nova aba. Esse último caso cobre URL nua, que o `remark-gfm` transforma em link;
-- **imagem:** resolva `img/NN/slug.png` no mapa de assets;
+- **imagem:** resolva `img/NN/slug.png` (ou `.webp`) no mapa de assets;
 - **título:** gere o `id` com a mesma regra de âncora da auditoria, a do GitHub (`scripts/audit_manual.mjs`). Compartilhe a função, porque a âncora aprovada na guarda precisa existir na tela. Trate também os títulos repetidos, que recebem sufixo.
 
 Cada arquivo importado entra também na varredura por glob: acrescente um teste que falha se a lista de capítulos vier vazia, senão todas as rotas respondem 404 em silêncio.
