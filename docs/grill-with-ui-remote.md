@@ -1,6 +1,8 @@
 # grill-with-ui on a remote machine
 
-`grill-with-ui` serves its page on `127.0.0.1` of the machine where Claude Code runs. When that machine is a server you reach over SSH, the browser on your laptop cannot see it until a port is forwarded. This guide sets that up once, with no editor in the loop.
+`grill-with-ui` serves its page on every interface of the machine where Claude Code runs and prints two URLs: `http://127.0.0.1:<port>/` and a LAN URL with an access token (`http://<lan-ip>:<port>/?t=…`). On the same network as that machine, open the LAN URL; a host name that resolves to the machine works in place of the IP (`http://mldev.tce.pa:4700/?t=…`), as long as the `?t=` token stays. The token changes every time the server restarts.
+
+When the browser cannot reach the machine directly (a server behind SSH, another network) or the agent started the page with `--local` (loopback only), forward a port instead. This guide sets that up once, with no editor in the loop.
 
 ## How the server picks a port
 
@@ -45,4 +47,4 @@ To close the tunnel: `pkill -f "4700:127.0.0.1:4700"`.
 
 - **Keep the port number the same on both ends.** The server answers only requests addressed to `localhost:<its own port>` (a guard against DNS rebinding), so forwarding laptop port `8080` to server port `4700` gets every request refused.
 - **"Address already in use" when connecting:** another tunnel (or a VS Code forward) already holds the port on the laptop. The connection still works without forwarding that port; close the other forward or use the tunnel that is already up.
-- **Do not serve on the server's public IP** (`--host <public-ip>`). It works, but the page is then on the internet over plain HTTP, with the access token in the URL in clear text.
+- **On a machine with a public interface, ask for `--local`.** The default listens on every interface, including a public one. The token still guards every request, but the page then travels over plain HTTP, with the token in the URL in clear text. The same applies to `--host <public-ip>`.

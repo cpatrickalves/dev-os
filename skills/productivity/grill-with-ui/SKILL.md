@@ -2,9 +2,9 @@
 name: grill-with-ui
 description: Run a grilling interview on a local browser page instead of the terminal, usually to review one or more plans, technical docs or issues and update them with the decisions. Every question is laid out with its recommendation, answerable in any order, with a per-question discussion thread and one "Send to Agent" button; Finish writes the grill doc, updates the reviewed documents and the glossary, and offers ADRs. Use when the user says "grill with ui", invokes /grill-with-ui with a topic or documents, or says "/grill-with-ui resume".
 metadata:
-  version: "1.3.3"
+  version: "1.4.0"
   last_synced: "2026-10-27"
-  local_changes: "Only the runtime files are copied (upstream docs/, design/, test/, README.md and CI config are left out). Start takes one or more source documents (files, issues, PRs), loads domain-modeling and reads GLOSSARY.md; the doc defaults to .grills/<slug>-grill.md; Interview method asks the whole frontier per round, reviews the sources, challenges glossary terms, writes settled terms to GLOSSARY.md right away, probes edge-case scenarios, cross-checks claims against the code, and sends fact lookups to background subagents (new optional facts key); Finish applies the decisions back to the sources (asking before rewriting issues or PRs) and writes the ADRs the user picks. Description rewritten for these triggers. page.html is restyled with the cpatrickalves.com identity (Gelo palette, square plates without shadows, one accent), so its CSS will conflict on upstream merges: keep the local look. The working indicator (.spin) is three square bars rising in turn instead of the upstream rotating ring. Outfit and Martian Mono ship in fonts/ (SIL OFL), served by a small /fonts/ route in server.mjs. serve picks its port from a fixed range (GRILL_PORTS, default 4700-4704) before falling back to an ephemeral one, so a remote machine needs one SSH forward set up once."
+  local_changes: "Only the runtime files are copied (upstream docs/, design/, test/, README.md and CI config are left out). Start takes one or more source documents (files, issues, PRs), loads domain-modeling and reads GLOSSARY.md; the doc defaults to .grills/<slug>-grill.md; Interview method asks the whole frontier per round, reviews the sources, challenges glossary terms, writes settled terms to GLOSSARY.md right away, probes edge-case scenarios, cross-checks claims against the code, and sends fact lookups to background subagents (new optional facts key); Finish applies the decisions back to the sources (asking before rewriting issues or PRs) and writes the ADRs the user picks. Description rewritten for these triggers. page.html is restyled with the cpatrickalves.com identity (Gelo palette, square plates without shadows, one accent), so its CSS will conflict on upstream merges: keep the local look. The working indicator (.spin) is three square bars rising in turn instead of the upstream rotating ring. Outfit and Martian Mono ship in fonts/ (SIL OFL), served by a small /fonts/ route in server.mjs. serve picks its port from a fixed range (GRILL_PORTS, default 4700-4704) before falling back to an ephemeral one, so a remote machine needs one SSH forward set up once. serve listens on the LAN by default (upstream: loopback unless --lan), falling back to loopback when there is no LAN IPv4 interface; --local restores loopback-only, and Start prints the LAN URL with its ?t= token."
   source: "https://github.com/jasonku09/grill-with-ui/tree/main"
 ---
 
@@ -145,16 +145,19 @@ GRILL_PATCH
    forwards those few ports once (`ssh -L` / `LocalForward`, same port number on both ends)
    and never has to add a forward per grill. If serve warns on stderr that the whole range
    is taken, tell the user the port it fell back to needs its own forward.
-   `--lan` is opt-in, for answering from a second machine on the same network: it listens
-   on the LAN interface and prints a LAN URL next to the localhost one (without it no LAN
-   socket opens and no LAN URL prints). The LAN URL carries a per-serve `?t=` token that
-   every non-loopback request must present, so share that URL only with the answering
-   machine. With `--lan`, drop `--open`: the browser that matters is on the other machine.
-4. Run `node $SKILL/server.mjs url --session <session>`; it prints the URL
-   (with `--lan` add `--all` so it prints the LAN URL on the second line).
-5. Print ONE line: the URL (both URLs with `--lan`, the LAN one exactly as printed,
-   token included, since the second machine must open that full address), how many questions wait, and the doc path (say the user can change
-   the path by typing in the terminal). Return to listening.
+   LAN is the default, so the page can be answered from a second machine on the same
+   network: `serve` listens on all interfaces and prints a LAN URL next to the localhost
+   one. The LAN URL carries a per-serve `?t=` token that every non-loopback request must
+   present, so share that URL only with the answering machine. A host name that resolves
+   to the machine works in place of the IP, as long as the `?t=` token stays. With no LAN
+   IPv4 interface, `serve` falls back to loopback and says so on stderr. Pass `--local`
+   only when the user asks for a loopback-only page (or on a machine whose interfaces face
+   the internet); `--lan` turns the fallback into an error.
+4. Run `node $SKILL/server.mjs url --session <session> --all`; it prints the localhost URL
+   and, on the second line, the LAN URL when the server exposes one.
+5. Print ONE line: both URLs (the LAN one exactly as printed, token included, since the
+   second machine must open that full address), how many questions wait, and the doc path
+   (say the user can change the path by typing in the terminal). Return to listening.
 
 ## Resume (`/grill-with-ui resume`)
 
@@ -168,8 +171,9 @@ GRILL_PATCH
    in order, following "Handling a send", with one patch at the end whose `agent.handled`
    is the last seq.
 4. Continue with Start steps 3–5, but start `serve` **without** `--open`. `serve` retries the
-   port it used last time, so a tab the user still has open simply resumes; if they closed it,
-   the URL from step 5 brings it back.
+   port it used last time, so a localhost tab the user still has open simply resumes; if they
+   closed it, the URL from step 5 brings it back. The LAN token is minted again on every
+   `serve`, so a tab opened from the LAN URL needs the new LAN URL from step 5.
 
 ## The event rule (this overrides the Monitor tool's own notice)
 
@@ -517,9 +521,8 @@ On a `finish` action, or when the user says finish in the terminal:
 ## Wait mode (agents without a Monitor tool)
 
 Start the server with `node $SKILL/server.mjs serve --session <session> --detach --open`
-(macOS, Linux and Windows alike); `--open` follows Start step 3's rule, so drop it on resume
-and with `--lan`. It puts the server in the background with its output in
-`<session>/serve.log`, prints the ready line with the URL once the server is listening, and exits;
+(macOS, Linux and Windows alike); `--open` follows Start step 3's rule, so drop it on resume.
+It puts the server in the background with its output in `<session>/serve.log`, prints the ready line with the URL once the server is listening, and exits;
 if a server for the session is already running it says so (`"already": true`) instead of
 starting another. Never start `serve` as a harness background task or with a shell `&`: it
 can hold your turn so `wait` never runs. Verify it with `url` as in Start. If the harness

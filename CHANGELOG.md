@@ -153,6 +153,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `grill-with-ui` 1.4.0: `serve` listens on the LAN by default and prints
+  the LAN URL with its `?t=` token, so the page can be answered from another
+  machine on the network without asking for `--lan`. With no LAN interface it
+  falls back to loopback. `--local` keeps the server loopback-only. The change
+  is recorded in the skill's new `local-changes.md`, and
+  `docs/grill-with-ui-remote.md` covers the LAN URL.
+
 - `knowledge-distiller` 2.0.0: the document is always delivered in the chat,
   never saved to a file by the skill, and the skill is invoked only as
   `/knowledge-distiller` in Claude Code (`disable-model-invocation: true`).

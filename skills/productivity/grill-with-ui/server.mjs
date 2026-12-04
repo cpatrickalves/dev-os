@@ -2,15 +2,17 @@
 // grill-with-ui server. Plain Node, no dependencies, no build step.
 //
 //   new      --topic T [--intent I] [--doc P]         create a session folder under GRILL_HOME, print {session,key,project,id,doc,intent}
-//   serve    --session DIR [--port N] [--host ADDR | --lan] [--open | --open-command P] [--detach]
+//   serve    --session DIR [--port N] [--host ADDR | --lan | --local] [--open | --open-command P] [--detach]
 //                                                   serve the page; append each Send to events.jsonl AND print the same
 //                                                   line to stdout (this process is the agent's Monitor command).
 //                                                   Without --port it retries the port it used last time, then the
 //                                                   ports of GRILL_PORTS (default 4700-4704, 0 = off), then falls
 //                                                   back to an ephemeral one, so an open tab survives a restart.
-//                                                   Loopback is the default: --lan listens on all interfaces and
-//                                                   prints a LAN URL next to the localhost one; --host ADDR is the
-//                                                   escape hatch. --open attempts to open the live page in a browser
+//                                                   LAN is the default: it listens on all interfaces and prints a
+//                                                   LAN URL (with a ?t= token) next to the localhost one; with no
+//                                                   LAN IPv4 interface it falls back to loopback. --local keeps it
+//                                                   loopback-only; --lan makes a missing LAN interface an error;
+//                                                   --host ADDR is the escape hatch. --open attempts to open the live page in a browser
 //                                                   (best effort, never fails setup); --open-command P runs P with
 //                                                   the URL as its argument instead of the OS opener.
 //                                                   For --detach startup and reuse, see SKILL.md (Wait mode).
@@ -177,8 +179,9 @@ function listenerOf(session, selfListening) {
 
 // ---- serve ----
 // A printed URL is a promise the server keeps: the LAN URL is printed only
-// when the server actually listens beyond loopback (--lan or an --host that
-// binds all interfaces). The default stays loopback-only.
+// when the server actually listens beyond loopback (the default when a LAN
+// IPv4 interface exists, --lan, or an --host that binds all interfaces).
+// --local keeps it loopback-only.
 function lanIPv4All() {
   const out = [];
   for (const addrs of Object.values(os.networkInterfaces())) {
@@ -245,22 +248,28 @@ function openPage(url, command) {
 function cmdServe(o) {
   const session = mustSession(o);
   const explicitHost = o.host !== undefined ? (o.host !== true ? String(o.host) : "") : null;
-  if (o.lan && explicitHost !== null) die("use --lan or --host <addr>, not both");
+  if ([o.lan, o.local, explicitHost !== null].filter(Boolean).length > 1) die("use only one of --lan, --local and --host <addr>");
   const openCommand = o["open-command"] !== undefined && o["open-command"] !== true ? String(o["open-command"]) : null;
   if (o["open-command"] === true) die("--open-command needs a program path");
   if (o.open && openCommand) die("use --open or --open-command <program>, not both");
   let host = "127.0.0.1";
   let needLanUrl = false;
-  if (o.lan) {
-    if (!lanIPv4()) die("--lan needs a LAN IPv4 interface and none was found");
-    host = "0.0.0.0";
-    needLanUrl = true;
-  } else if (explicitHost !== null) {
+  if (explicitHost !== null) {
     if (!explicitHost) die("--host needs an address");
     host = explicitHost;
+  } else if (!o.local) {
+    // LAN by default; an explicit --lan makes a missing LAN interface an error instead of a fallback.
+    if (lanIPv4()) {
+      host = "0.0.0.0";
+      needLanUrl = true;
+    } else if (o.lan) {
+      die("--lan needs a LAN IPv4 interface and none was found");
+    } else if (!o.detach) {
+      process.stderr.write("grill: no LAN IPv4 interface found; serving on loopback only\n");
+    }
   }
   // Flags are checked here, before detaching, so a bad combination fails in the foreground. The
-  // detached child gets every other flag (--lan, --host, --open ...) and does the opening itself,
+  // detached child gets every other flag (--lan, --local, --host, --open ...) and does the opening itself,
   // once it listens.
   if (o.detach) return serveDetached(session);
   const anyInterface = host === "0.0.0.0" || host === "::";
