@@ -1,10 +1,10 @@
 ---
 name: tlc-spec-lean-plan
-description: Plan an issue with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts tlc-spec-lean-workflow, recording in the logbook where the work stands.
+description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts tlc-spec-lean-workflow, recording in the logbook where the work stands.
 argument-hint: "<issue id or URL> [base branch]"
 disable-model-invocation: true
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # TLC Spec Lean: plan an issue
@@ -12,9 +12,18 @@ metadata:
 Plan the issue in `$ARGUMENTS` with the **tlc-spec-lean** skill, then hand over to the
 `tlc-spec-lean-workflow` workflow.
 
-## 1. Read the issue
+## 1. Start the issue and read it
 
-Read the description, every comment, and every image or file attached. Then open each issue it
+Before reading, move the issue to **In Progress** in the project's tracker: the team sees the
+work taken the moment planning starts. Find the tracker by the ID's format and the project's
+signals (`CLAUDE.md`, `AGENTS.md`, `.mcp.json`, the git remote, the MCP tools ToolSearch finds
+for "linear", "plane", "jira" and "github"); the target is the tracker's started state, whatever
+its name ("In Progress", "Doing", "Em andamento"). An issue already in that state or past it
+keeps its state, and on GitHub Issues, which has no states, the move is the `in progress` label
+when the repository has one. Done when the issue is in the started state, or the user is told
+why it is not.
+
+Then read the description, every comment, and every image or file attached. Then open each issue it
 links to - parent, sub-issues, blocking, blocked by, related, and any issue the text or a comment
 mentions - with its comments. Links are followed one level.
 

@@ -1,7 +1,7 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '1.2.0',
-  description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR',
+  version: '1.3.0',
+  description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean (linha **Approved**), com o request.md ao lado, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
@@ -13,7 +13,7 @@ export const meta = {
     { title: 'PR Fixes', detail: 'aplica os achados procedentes do relatório final sob as regras de build da tlc-spec-lean; se a etapa cair, uma leitura do repositório diz o que já entrou', model: 'opus' },
     { title: 'Docs Audit', detail: 'a skill docs-generator, no modo commit-scoped, sincroniza a documentação com os commits da feature', model: 'opus' },
     { title: 'Gate', detail: 'no HEAD final: árvore limpa, os comandos do repositório pelo exit code, as linhas do plano e o review.md; com o gate vermelho, um reparo e o gate roda de novo', model: 'sonnet' },
-    { title: 'Logbook', detail: 'sempre, em qualquer saída do fluxo: comenta no PR o resumo do run com o que depende do usuário, grava o relatório em .claude/runs/ e registra o run com a skill logbook', model: 'sonnet' },
+    { title: 'Logbook', detail: 'sempre, em qualquer saída do fluxo: comenta no PR o resumo do run com o que depende do usuário, move a issue para In Review quando o run termina verde, grava o relatório em .claude/runs/ e registra o run com a skill logbook', model: 'sonnet' },
   ],
 }
 
@@ -225,6 +225,11 @@ const sharedSections = d => [
 // O comentário de fechamento do PR. A primeira linha é a marca que uma tentativa seguinte procura
 // para editar o comentário em vez de criar outro.
 const PR_COMMENT_TITLE = `## ${WORKFLOW}: resumo do run`
+// Como achar o tracker da issue: vale para o comentário com o link do PR e para a mudança de status.
+const TRACKER_HINT =
+  'Descubra o tracker pelo formato do ID e pelos sinais do projeto ' +
+  '(CLAUDE.md, AGENTS.md, .mcp.json, o remote do git e as ferramentas MCP disponíveis: procure com ToolSearch por "linear", "plane", "jira" e "github"); ' +
+  '"#45" num repositório GitHub é GitHub Issues (`gh issue ... 45`). '
 const buildPrComment = (result, d) => {
   const actions = result.user_actions.filter(a => !a.local)
   return [
@@ -254,6 +259,7 @@ const buildReport = (result, d) => {
     `- **Estado:** ${result.stopped ? `parou: ${result.stopped}` : 'o fluxo foi até o fim'}`,
     `- **PR:** ${result.pr_url || 'não foi aberto'}`,
     `- **Comentário de fechamento no PR:** ${result.pr_comment || 'não foi publicado'}`,
+    ...(result.issue_status ? [`- **Status da issue:** ${result.issue_status}`] : []),
     `- **Gate:** ${gateLine(result.gate)}`,
     ...(result.incomplete.length ? [`- **Etapas sem resultado:** ${result.incomplete.join(', ')}`] : []),
     '',
@@ -382,6 +388,7 @@ const finish = async (detail, stopped = '') => {
     ...(stopped ? { stopped } : {}),
     pr_url: prUrl,
     pr_comment: '',
+    issue_status: '',
     gate: detail.gate ?? null,
     report_path: '',
     gate_commands: cmds.map(c => c.command),
@@ -425,6 +432,39 @@ const finish = async (detail, stopped = '') => {
     } else {
       log('⚠️ O resumo do run não foi comentado no PR.')
       needUser('action', 'Logbook', `Ler as pendências no relatório do run: o comentário de fechamento não foi publicado no PR ${prUrl} (${why('pr-comment')}).`, { local: true })
+    }
+    // Só o run que terminou verde entrega para revisão: um PR que voltou a draft deixa a issue como está.
+    const issueId = issueArg || detail.build?.issue || ''
+    if (issueId && !toDraft) {
+      const moved = await run(
+        `Você executa a etapa "Logbook" do workflow ${WORKFLOW}, que o usuário pediu para rodar de ponta a ponta sobre o plano ${planPath}. ` +
+          `O run terminou verde com o PR ${prUrl} pronto para revisão. Mova a issue ${issueId}, no tracker do projeto, para o estado de revisão: ` +
+          '"In Review" ou o equivalente desse tracker ("Code Review", "Em revisão"), o estado entre o trabalho começado e o concluído. ' +
+          'Essa mudança de status é escopo autorizado pelo usuário; responsável, comentários e os outros campos ficam como estão. ' +
+          TRACKER_HINT +
+          'Uma issue já nesse estado ou adiante dele (concluída, fechada) fica onde está. Num tracker sem esse estado, ou no GitHub Issues sem um label equivalente, ' +
+          'a issue fica como está e status diz por quê.',
+        {
+          label: 'issue-status',
+          phase: 'Logbook',
+          model: 'sonnet',
+          effort: 'low',
+          schema: {
+            type: 'object',
+            properties: {
+              moved: { type: 'boolean', description: 'true quando a issue terminou no estado de revisão' },
+              status: { type: 'string', description: 'O estado em que a issue terminou, ou por que não foi movida' },
+            },
+            required: ['moved', 'status'],
+          },
+        },
+      )
+      result.issue_status = moved?.status || `não movida (${why('issue-status')})`
+      if (moved?.moved) log(`Issue ${issueId}: ${moved.status}`)
+      else {
+        log(`⚠️ Issue ${issueId} não foi para In Review: ${result.issue_status}`)
+        needUser('action', 'Logbook', `Mover a issue ${issueId} para In Review: ${result.issue_status}.`, { local: true })
+      }
     }
   }
   const pendingAtReport = userActions.length
@@ -786,9 +826,8 @@ const pr = await run(
     (issue
       ? `4. Issue. Comente na issue ${issue}, no tracker do projeto, com o link do PR (e "draft" quando ele saiu como draft); ` +
         'esse comentário também é escopo autorizado pelo usuário. Se a issue já tem um comentário com o link deste PR, devolva o link desse comentário. ' +
-        'Descubra o tracker pelo formato do ID e pelos sinais do projeto ' +
-        '(CLAUDE.md, AGENTS.md, .mcp.json, o remote do git e as ferramentas MCP disponíveis: procure com ToolSearch por "linear", "plane", "jira" e "github"); ' +
-        '"#45" num repositório GitHub é GitHub Issues (`gh issue comment 45`). Status, responsável e os outros campos da issue ficam como estão. ' +
+        TRACKER_HINT +
+        'Status, responsável e os outros campos da issue ficam como estão: o status muda no fim do run. ' +
         'Sem acesso ao tracker, explique em issue_comment por que não comentou. '
       : '') +
     'Você termina com o PR aberto, o corpo atualizado e todo campo do resultado preenchido. ',
