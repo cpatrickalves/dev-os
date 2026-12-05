@@ -51,9 +51,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `python-cashews-cache` | Add caching with cashews and a diskcache backend |
 | `python-fastapi-api-key-auth` | Add X-API-Key header authentication to FastAPI apps |
 | `python-fastapi-projects` | Create production-ready FastAPI projects with async SQLAlchemy |
-| `tlc-implement` **global** | Implement an approved plan: freeze it into checks with proofs, build, and prove every check with a script and an independent Verifier (Tech Leads Club's skill, with the Dev-OS changes listed in its `local-changes.md`) |
-| `tlc-plan` **global** | Turn a request, ticket or PRD into one plan a human approves and a builder can act on without the conversation (Tech Leads Club's skill) |
-| `tlc-plan-view` **global** | Turn a `tlc-spec-lean` or `tlc-plan` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
+| `tlc-plan-view` **global** | Turn a `tlc-spec-lean` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 | `tlc-spec-lean` **global** | Plan a feature with a human, after a fresh sub-agent tried to break the plan; build it one committed slice at a time; then have a fresh sub-agent review it and make one fix pass (Tech Leads Club's skill, unchanged) |
 | `/tlc-spec-lean-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `tlc-spec-lean-workflow`; records in the logbook where the work stands |
 
@@ -175,12 +173,11 @@ Multi-agent workflow scripts in `workflows/`, installed globally into `~/.claude
 |----------|-------------|
 | `dev-flow` | Implement a markdown plan, open a PR, review it with the `code-review-flow` reviewers, apply the fixes, and audit the docs |
 | `code-review-flow` | Review an existing PR with several reviewers in parallel (`REVIEWERS` in the script) have verifiers judge every finding against the code in parallel batches, and produce a final report plus a reviewer evaluation in `~/.claude/review-evals/` (severity, verdict and rejection category per finding, built by the script); a PR that changes fewer than 200 production lines (tests, docs and lockfiles excluded) gets the two-reviewer panel, any other gets all four, and `tier: "full"` or `tier: "small"` in `args` overrides the choice; every reviewer reads the PR's description and its comments (general, reviews and inline), the PR's issue and its comments (tracker detected per project), the related issues, the repository's coding standards, the CI result on the head and, when given, the feature plan, from one shared worktree at the head; works with GitHub, GitLab and Azure DevOps |
-| `tlc-dev-flow` | Implement an approved `tlc-plan` plan with `tlc-implement`, have a fresh Verifier stage judge it, open a PR, review it with `code-review-flow` and the plan, apply the fixes with `tlc-implement`, re-verify the checks those fixes added, and audit the docs |
 | `tlc-spec-lean-workflow` | Take a plan approved in `tlc-spec-lean` to a reviewed PR: build it slice by slice, have a fresh agent review it against the request, make the one fix pass, open the PR, review it with `code-review-flow` and the plan, apply the fixes, audit the docs, run the repository's own test, build and lint commands as the gate, and close with one PR comment that lists what is left for the user |
 
 Each script carries `version: 'X.Y.Z'` in its `meta`, raised by every commit that changes it (`scripts/check.sh` enforces it).
 
-`dev-flow`, `tlc-dev-flow` and `tlc-spec-lean-workflow` run `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; each takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
+`dev-flow` and `tlc-spec-lean-workflow` run `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; each takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
 
 The final report's HTML explains each high and medium finding with a `show-me` view, uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed; `html: false` in `args` skips the page, and `tlc-spec-lean-workflow` passes it. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
 

@@ -1,9 +1,9 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '2.0.0',
+  version: '2.0.1',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
-    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /tlc-spec-lean-plan o grava, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
+    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /tlc-spec-lean-plan o grava, para executar de ponta a ponta e revisar só o PR. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
     { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md: achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
@@ -577,7 +577,7 @@ if (!pre.has_request) {
     'action',
     'Build',
     `Salvar o pedido original (a issue com os comentários, ou a mensagem que pediu a feature), literal, em ${requestPath} e rodar o workflow de novo: o revisor lê o pedido desse arquivo.`,
-    { recommendation: 'A /tlc-spec-lean-plan grava esse arquivo ao planejar uma issue. Um plano escrito pela tlc-plan segue no workflow tlc-dev-flow.', local: true },
+    { recommendation: 'A /tlc-spec-lean-plan grava esse arquivo ao planejar uma issue. Um plano que veio de outra skill é planejado de novo na tlc-spec-lean.', local: true },
   )
   return await fail(`Falta ${requestPath}. Nada foi feito.`)
 }

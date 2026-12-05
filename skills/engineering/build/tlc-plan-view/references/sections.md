@@ -1,4 +1,4 @@
-# Sections of a tlc-plan plan
+# Sections of a tlc-spec-lean plan
 
 For each section of `plan.md`: the purpose line the page prints under the heading (copy it in the
 plan's language), and what the explanation boxes in that section owe the reader.

@@ -7,7 +7,7 @@
 //   2. the only resource the page loads from the network is Mermaid.
 // Usage: node build.mjs <plan.md> <body.html> <out.html> [--lang pt|en]
 // Exit 0: page written and verified. Exit 1: page written, verification failed (fix the body and
-// rerun). Exit 2: bad input, including a plan that is not in the tlc-plan format. No dependencies.
+// rerun). Exit 2: bad input, including a plan that is not in the tlc-spec-lean format. No dependencies.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -207,7 +207,7 @@ function main(argv) {
 
   const missing = missingSections(md);
   if (missing.length) {
-    console.error(`not a tlc-plan plan: missing ${missing.map((m) => "## " + m).join(", ")}. Nothing was built.`);
+    console.error(`not a tlc-spec-lean plan: missing ${missing.map((m) => "## " + m).join(", ")}. Nothing was built.`);
     return 2;
   }
   if (/<\/?(html|head|body)\b/i.test(body)) {

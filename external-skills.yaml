@@ -22,7 +22,7 @@ skills:
     scope: project
 
   - name: tlc-skills
-    description: Tech Leads Club skills for discovery, design docs, threat modeling, decisions, PR review and demo videos (tlc-spec-lean, tlc-plan and tlc-implement are copied into skills/)
+    description: Tech Leads Club skills for discovery, design docs, threat modeling, decisions, PR review and demo videos (tlc-spec-lean is copied into skills/)
     source: tech-leads-club/agent-skills
     skills: tlc-discover, technical-design-doc-creator, security-threat-model, the-fool, the-judge, demo
     scope: global

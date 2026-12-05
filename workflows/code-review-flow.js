@@ -1,6 +1,6 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '2.3.0',
+  version: '2.4.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
@@ -15,12 +15,12 @@ export const meta = {
 // O input é o PR a ser revisado: string com a URL/número, ou {pr, issue?, plan?, tier?, html?, called_by?}.
 // - issue: ID da issue do PR (ex.: "DEV-322", "#45"). Sem ele, o Setup procura no PR.
 // - plan: path do plano da feature, "auto" (o padrão) para procurar em .specs/features/*/plan.md
-//   (tlc-plan), ou "none" para revisar sem plano.
+//   (tlc-spec-lean), ou "none" para revisar sem plano.
 // - tier: "auto" (o padrão) escolhe o painel pelas linhas de produção alteradas; "full" força os
 //   4 revisores; "small" força os 2 do painel pequeno.
 // - html: false dispensa a versão HTML do relatório final, para o chamador que só usa o markdown.
 // - called_by: nome do workflow que chamou este, registrado no relatório de avaliação.
-// O dev-flow e o tlc-dev-flow chamam este workflow com workflow(). O aninhamento
+// O dev-flow e o tlc-spec-lean-workflow chamam este workflow com workflow(). O aninhamento
 // só vai até um nível, então este script não pode chamar workflow().
 const input = typeof args === 'string' ? { pr: args } : args ?? {}
 const prRef = String(input.pr ?? '').trim()
@@ -46,7 +46,7 @@ const workflowName = input.called_by ? `code-review-flow (chamado pelo ${input.c
 const prId = prRef.match(/\/(?:pullrequest|pull|merge_requests)\/(\d+)/i)?.[1] ?? prRef.match(/\d+/g)?.pop() ?? 'pr'
 
 // Os relatórios finais ficam em .claude/reviews/, ignorada pelo git. Na raiz do projeto
-// eles sujavam o git status (o check_proofs.py da tlc-spec-lean, hoje na tlc-implement, recusou a árvore no
+// eles sujavam o git status (o check_proofs.py que a tlc-spec-lean tinha na época recusou a árvore no
 // PR #70 do personal-site) e disparavam o hook de design do impeccable no HTML.
 const reviewDir = '.claude/reviews'
 
@@ -175,7 +175,7 @@ const pr = await agent(
     'os revisores consultam esse trecho para saber o que ficou para outra issue, sem voltar ao tracker. ' +
     'Sem issue, ou com o tracker inacessível, retorne issue_path = "" e explique em issue_note (informe o ID e o tracker se os encontrou). ' +
     (findPlan
-      ? '(9) Localize o plano da feature (tlc-plan) em `.specs/features/*/plan.md` na raiz do repositório. ' +
+      ? '(9) Localize o plano da feature (tlc-spec-lean) em `.specs/features/*/plan.md` na raiz do repositório. ' +
         '`.specs/` costuma estar no .gitignore: procure no working tree, não no git. ' +
         'Associe pelo ID da issue do passo (8): `grep -l "<ID>" .specs/features/*/plan.md`. ' +
         'Sem ID, ou com 0 ou 2+ candidatos, compare o nome da pasta da feature com a branch e o título. ' +
@@ -224,23 +224,22 @@ const issueContext = pr.issue_path
 // Review depois descarta (no PR #12 do setur-observatorio-turismo, 23 de 28).
 // Issue e plano vão por path, e não inline: o script não lê arquivos, e os dois são lidos inteiros.
 //
-// Num plano da tlc-plan, o contrato não cabe no plan.md: a tlc-implement grava no
-// checks.md, ao lado dele, o que o usuário decidiu durante o build, e as decisões
-// AD-NNN ficam em .specs/STATE.md. Sem eles, o revisor reporta como divergência o
+// Num plano da tlc-spec-lean, o contrato não é só o corpo do plan.md: a linha
+// **Settled mid-build:** do próprio plano guarda o que o usuário decidiu durante o build, e as
+// decisões AD-NNN ficam em .specs/STATE.md. Sem eles, o revisor reporta como divergência o
 // que o usuário já mudou, e a Final Review confirma. O trecho só entra para um plano
 // em .../features/<feature>/plan.md; um plano qualquer passado em args segue como antes.
 const tlcPlan = plan.path.match(/^(.*)\/features\/[^/]+\/plan\.md$/)
 const tlcContext = tlcPlan
-  ? `Leia também, se existirem: a linha "**Settled mid-build:**" de "${plan.path.replace(/plan\.md$/, 'checks.md')}" ` +
-    '(o que o usuário decidiu durante o build; quando contradiz o plano, vale ela) ' +
-    `e, em "${tlcPlan[1]}/STATE.md", as decisões AD-NNN que o plano cita. `
+  ? 'A linha "**Settled mid-build:**" do plano traz o que o usuário decidiu durante o build: quando contradiz o resto do plano, vale ela. ' +
+    `Leia também, se existir, "${tlcPlan[1]}/STATE.md": as decisões AD-NNN que o plano cita. `
   : ''
 
 const planContext = plan.path
   ? `Antes de revisar, leia INTEIRO o plano da feature em "${plan.path}" (leia do disco, não com git show: o plano pode estar fora do git). ` +
     'Ele é o contrato do PR: o que precisa valer, as decisões já tomadas (cada uma com a alternativa rejeitada) e o que fica fora do escopo. ' +
-    'Num plano da tlc-plan, são as seções Criteria, Surface, Landing (portas de mão única), Out of scope, Assumptions ' +
-    'e Differences from the source (desvios de uma captura já aprovados pelo usuário). ' +
+    'Num plano da tlc-spec-lean, são as seções Criteria, Must never (o que não pode acontecer), Surface, Landing (portas de mão única), ' +
+    'Out of scope, Assumptions, Answers (as respostas do usuário, literais) e Differences from the source (desvios de uma captura já aprovados pelo usuário). ' +
     tlcContext +
     'Use o plano para classificar cada achado antes de reportá-lo: ' +
     '(a) o código diverge do plano, ou um item ou critério do plano não está implementado (ou está só em parte): achado, citando o item; ' +

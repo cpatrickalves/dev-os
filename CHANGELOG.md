@@ -153,6 +153,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `code-review-flow` 2.4.0 describes the feature plan as a `tlc-spec-lean`
+  plan: the contract names `Must never` and `Answers`, and the
+  `**Settled mid-build:**` line is read from the plan itself, where
+  `tlc-spec-lean` keeps it, not from a `checks.md`.
+- `tlc-spec-lean-workflow` 2.0.1 and `tlc-plan-view` 1.3.1 name only
+  `tlc-spec-lean`: a plan from another skill is planned again there.
 - `matt-code-review` 1.1.0, synced from upstream (`793bb19`): the review
   covers the changes since the fixed point with `git diff --merge-base`,
   which includes uncommitted work, plus the untracked files. It compared only
@@ -434,6 +440,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- `tlc-plan`, `tlc-implement` and the `tlc-dev-flow` workflow (issue #25):
+  `tlc-spec-lean` and `tlc-spec-lean-workflow` replace them, and upstream
+  works only on `tlc-spec-lean`. `update-all.sh` does not delete an installed
+  asset whose source left the clone: remove `~/.claude/skills/tlc-plan/`,
+  `~/.claude/skills/tlc-implement/`, `~/.claude/workflows/tlc-dev-flow.js`
+  and the same two skill folders in a project's `.claude/skills/` by hand.
 - `claude-security-review` reviewer from `code-review-flow` (and so from
   `dev-flow`), which now run 4 reviewers. Across 22
   reviewed PRs it found no accepted issue that another reviewer had not also
