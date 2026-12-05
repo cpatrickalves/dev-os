@@ -5,7 +5,7 @@ Skills, agentes e workflows que levam uma feature do plano ao PR revisado.
 ## Language
 
 **Plano aprovado**:
-Um `.specs/features/<feature>/plan.md` escrito pela tlc-spec-lean ou pela tlc-plan, com a linha `**Approved**` nas palavras do usuário e sem pergunta `blocks` em aberto.
+Um `.specs/features/<feature>/plan.md` escrito pela tlc-spec-lean ou pela tlc-plan, com a linha `**Approved**` nas palavras do usuário e sem pergunta `blocks` em aberto. Na tlc-spec-lean, também com a linha `**Break the plan:**` preenchida: a rodada em que um sub-agente novo tenta quebrar o plano antes da aprovação, ou `not owed`.
 _Avoid_: spec, design doc
 
 **Gate de conclusão**:

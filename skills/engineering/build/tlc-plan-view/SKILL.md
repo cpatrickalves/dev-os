@@ -2,7 +2,7 @@
 name: tlc-plan-view
 description: 'Turns a plan.md written by tlc-spec-lean or tlc-plan into one review page (a Claude artifact, or a local HTML file when artifacts are unavailable) that keeps every criterion, door and assumption literal and puts a plain-language explanation box, cross-links, diagrams and the pending decisions around them, plus a "copy feedback" button. Use when the user says "tlc-plan-view", "show me the plan", "make the plan easier to read", "explain this plan.md", "I do not understand this plan", "página de revisão do plano", "mostre o plano", "me ajude a revisar o plano" or points at a .specs/features/<feature>/plan.md to review. Do NOT use to write or change a plan (that is tlc-spec-lean or tlc-plan), to implement one (tlc-spec-lean or tlc-implement), for plans in other formats (use html-plan), or for an interactive grilling session (grill-with-ui).'
 metadata:
-  version: "1.2.2"
+  version: "1.3.0"
 ---
 
 # TLC Plan View
@@ -16,8 +16,10 @@ be built, not a paraphrase of it.
 ## Rules
 
 1. **Literal first, explanation beside it.** Every criterion (with its examples), every Landing
-   door and every Assumptions row appears exactly as written in the plan, followed by an
-   explanation box. `scripts/build.mjs` fails the page when any literal is missing or changed.
+   door, every Assumptions row and, when the plan has them, every Must never and External behavior
+   row, every Answers reply and the `**Break the plan:**` line appear exactly as written in the
+   plan, followed by an explanation box. `scripts/build.mjs` fails the page when any literal is
+   missing or changed.
 2. **The explanation adds no facts.** Say only what the plan says, or what you read in the code
    or the project's glossary. Wrap anything you inferred in `<span class="inferred">`. A wrong
    explanation is worse than none: the reviewer trusts it as much as the plan.
@@ -75,13 +77,17 @@ label above the title. Under the title goes the purpose line from `references/se
    underlines every use of a term on the page and shows its `<dd>` on hover, so a definition here
    reaches every box. With 8 or more terms the skeleton adds a filter.
 3. **Problem**.
-4. **Criteria**: one item per criterion, grouped by story (`<h3>` with the story title, literal).
-5. **Shape, Surface, Landing**: the path with one item per step, the plan's own diagrams, Changes
+4. **Must never, External behavior**: one item per row, each linked to the criterion or the door
+   it names. Then the `**Break the plan:**` line as one item, under its own `<h3>`.
+5. **Criteria**: one item per criterion, grouped by story (`<h3>` with the story title, literal).
+6. **Shape, Surface, Landing**: the path with one item per step, the plan's own diagrams, Changes
    underneath, the interface, then one item per door.
-6. **Out of scope, Differences from the source, Sources**: the tables literal, one box per table.
-7. **Pending decisions**: every Assumptions row with `n`, every open question, every door whose
-   rejected alternative is still viable, and every attention point. Each is a `.decision`, links
-   back to the passage it is about, and repeats the literal it decides.
+7. **Out of scope, Answers, Differences from the source, Sources**: the tables and the list
+   literal, one box per table; each Answers reply links the criteria it names.
+8. **Pending decisions**: every Assumptions row with `n`, every open question, every door whose
+   rejected alternative is still viable, every finding the `**Break the plan:**` line keeps
+   without a change to the plan, and every attention point. Each is a `.decision`, links back to
+   the passage it is about, and repeats the literal it decides.
 
 Sections the plan does not have are left out.
 
@@ -129,8 +135,8 @@ every box a `data-ref`, so the reader always knows which criterion, door or assu
 is. Explanation boxes start closed, with a button in the header to open them all; the reader opens
 the one they need.
 
-IDs: `c-<n>` criteria, `step-<n>` Shape steps, `door-<n>` doors, `a-<n>` attention points,
-`d-<id>` decisions. `data-ref` names the box in the feedback, so make it readable ("Critério 7",
+IDs: `c-<n>` criteria, `step-<n>` Shape steps, `door-<n>` doors, `never-<n>` Must never rows,
+`ext-<n>` External behavior rows, `a-<n>` attention points, `d-<id>` decisions. `data-ref` names the box in the feedback, so make it readable ("Critério 7",
 "Door 2"). A box without `data-ref` gets no note field.
 
 ## Diagrams

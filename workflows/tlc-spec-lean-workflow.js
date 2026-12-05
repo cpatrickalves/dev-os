@@ -1,13 +1,13 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '1.3.0',
+  version: '2.0.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
-    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean (linha **Approved**), com o request.md ao lado, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
+    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /tlc-spec-lean-plan o grava, para executar de ponta a ponta e revisar só o PR. Plano escrito pela tlc-plan: use tlc-dev-flow. Sem plano tlc: use dev-flow. Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
-    { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved** e o request.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
-    { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído e escreve o review.md; roda uma vez por feature', model: 'opus' },
-    { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada o que procede no review.md, grava a linha **Fix pass:** e roda os comandos de teste, build e lint do repositório', model: 'opus' },
+    { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
+    { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md: achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
+    { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e roda os comandos de teste, build e lint do repositório', model: 'opus' },
     { title: 'PR', detail: 'faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o fluxo encerra', model: 'sonnet' },
     { title: 'Code Review', detail: 'roda o code-review-flow sobre o PR, com o plano e a issue' },
     { title: 'PR Fixes', detail: 'aplica os achados procedentes do relatório final sob as regras de build da tlc-spec-lean; se a etapa cair, uma leitura do repositório diz o que já entrou', model: 'opus' },
@@ -27,7 +27,7 @@ if (!planPath) {
   throw new Error('Informe o path do plan.md aprovado em args, ex.: args: ".specs/features/minha-feature/plan.md"')
 }
 if (!/(^|\/)plan\.md$/.test(planPath)) {
-  throw new Error(`args precisa ser o path de um plan.md (recebido: "${planPath}"). O caminho curto da tlc-spec-lean, só com request.md, não passa por este workflow.`)
+  throw new Error(`args precisa ser o path de um plan.md (recebido: "${planPath}"). A mudança pequena, que a tlc-spec-lean constrói sem plan.md, não passa por este workflow.`)
 }
 const issueArg = String(input.issue ?? '').trim()
 const base = String(input.base ?? '').trim()
@@ -41,6 +41,9 @@ const baseRef = base
     'sem regra escrita, a branch padrão do repositório (`git symbolic-ref --short refs/remotes/origin/HEAD`, sem o prefixo `origin/`)'
 const featureDir = planPath.includes('/') ? planPath.replace(/\/[^/]*$/, '') : '.'
 const feature = planPath.split('/').filter(Boolean).slice(-2, -1)[0] || 'run'
+// O pedido original, literal: a issue com os comentários e as issues ligadas. A tlc-spec-lean não
+// o grava em arquivo; quem grava é a /tlc-spec-lean-plan, como uma fonte do plano.
+const requestPath = `${featureDir}/captures/issue.md`
 const WORKFLOW = 'tlc-spec-lean-workflow'
 
 // agent() aguardado direto lança quando o agente trava em todas as tentativas, quando a saída não
@@ -132,6 +135,11 @@ const SEM_USUARIO =
 const APPROVED_RE = /Approved\s*\**\s*:\s*\**\s*\d{4}-\d{2}-\d{2}\b/i
 const REVIEW_SENT_RE = /Review\s*:?\s*\**\s*:?\s*sent at\s+`?([0-9a-f]{4,40})/i
 const FIX_DONE_RE = /Fix pass\s*:?\s*\**\s*:?\s*done\b/i
+// A rodada "break the plan" roda na sessão de planejamento, antes da aprovação: um sub-agente novo
+// tenta quebrar o plano, e a linha registra a rodada, ou `not owed` quando o plano não escreve em
+// terceiro nem tem porta de mão única. Um agente de workflow não tem como criar o sub-agente
+// (conferido no Claude Code 2.1.337), então este run só confere que a rodada foi registrada.
+const BREAK_DONE_RE = /Break the plan\s*:?\s*\**\s*:?\s*\W*(round\s+\d+|not owed)\b/i
 const PLAN_LINES_PROPS = {
   approved_line: { type: 'string', description: `A linha inteira de ${planPath} que começa com \`**Approved**\`, copiada como está, ou "" se não houver` },
   review_line: { type: 'string', description: `A linha inteira de ${planPath} que começa com \`**Review:**\`, copiada como está, ou "" se não houver` },
@@ -200,10 +208,20 @@ const sharedSections = d => [
   '### Revisão independente',
   '',
   ...(d.review
-    ? [`- Veredito: ${d.review.verdict}`, `- Problemas apontados: ${d.review.findings.length}`]
+    ? [`- Veredito: ${d.review.verdict}`, `- Achados (sonda confirmada ou diferença contra uma captura): ${d.review.findings.length}`]
     : [d.review_on_disk ? '- O review.md já estava em disco, de um run anterior.' : '- Não concluiu.']),
   ...(d.fix
-    ? ['', 'Corrigido na fix pass:', ...bullets(d.fix.fixed, 'nada'), '', 'Mantido, com o motivo:', ...bullets(d.fix.kept, 'nada')]
+    ? [
+        '',
+        'Corrigido na fix pass:',
+        ...bullets(d.fix.fixed, 'nada'),
+        '',
+        'Mantido, com o motivo:',
+        ...bullets(d.fix.kept, 'nada'),
+        '',
+        'Notas do revisor, que a fix pass não corrige:',
+        ...bullets(d.fix.notes, 'nenhuma'),
+      ]
     : ['', '- A fix pass não rodou ou não concluiu.']),
   '',
   '### Code review',
@@ -499,15 +517,17 @@ const fail = (message, detail = {}) => {
 // automático esconderia o trabalho do usuário. A conferência é uma etapa própria: o resultado dela
 // não se refaz quando a Build recomeça depois de um stall, nem num resume. Dentro do prompt da
 // Build, ela dispararia contra as sobras da tentativa anterior da própria Build.
-// Ela também lê o que a skill exige antes de construir: a linha **Approved** e o request.md, que o
-// revisor lê no lugar da conversa de planejamento.
+// Ela também lê o que o run exige antes de construir: as linhas **Approved** e **Break the plan:**
+// e o pedido original. A
+// skill cola o pedido no prompt do revisor a partir da conversa de planejamento, que este run não
+// tem: aqui ele vem de captures/issue.md, onde a /tlc-spec-lean-plan grava a issue, literal.
 phase('Build')
 log(`Construindo o plano: ${planPath}`)
 
 const pre = await fresh(
   'Esta etapa só lê o estado do repositório. Na raiz dele, rode `git status --porcelain`, `git rev-parse --abbrev-ref HEAD` e ' +
-    `\`git rev-parse --short HEAD\`. Leia ${planPath} e copie as três linhas pedidas, cada uma como está no arquivo. ` +
-    `Confira se ${featureDir}/request.md e ${featureDir}/review.md existem. Retorne o que encontrou.`,
+    `\`git rev-parse --short HEAD\`. Leia ${planPath} e copie as quatro linhas pedidas, cada uma como está no arquivo. ` +
+    `Confira se ${requestPath} e ${featureDir}/review.md existem. Retorne o que encontrou.`,
   {
     label: 'tree-check',
     phase: 'Build',
@@ -521,10 +541,11 @@ const pre = await fresh(
         branch: { type: 'string', description: 'Branch atual' },
         head: { type: 'string', description: 'SHA curto do HEAD' },
         plan_exists: { type: 'boolean', description: `true quando ${planPath} existe` },
-        has_request: { type: 'boolean', description: `true quando ${featureDir}/request.md existe` },
+        has_request: { type: 'boolean', description: `true quando ${requestPath} existe` },
+        break_line: { type: 'string', description: `A linha inteira de ${planPath} que começa com \`**Break the plan:**\`, copiada como está, ou "" se não houver` },
         ...PLAN_LINES_PROPS,
       },
-      required: ['clean', 'files', 'branch', 'head', 'plan_exists', 'has_request', 'approved_line', 'review_line', 'fix_pass_line', 'has_review'],
+      required: ['clean', 'files', 'branch', 'head', 'plan_exists', 'has_request', 'break_line', 'approved_line', 'review_line', 'fix_pass_line', 'has_review'],
     },
   },
 )
@@ -541,14 +562,24 @@ if (!APPROVED_RE.test(pre.approved_line)) {
   needUser('action', 'Build', `Aprovar o plano ${planPath} na tlc-spec-lean: falta a linha **Approved** com a data e as suas palavras.`, { local: true })
   return await fail(`O plano ${planPath} não tem a linha **Approved**. Nada foi feito.`)
 }
+if (!BREAK_DONE_RE.test(pre.break_line)) {
+  needUser(
+    'action',
+    'Build',
+    `Rodar a rodada "break the plan" da tlc-spec-lean sobre ${planPath}, na sessão de planejamento, e aprovar o plano que sair dela: ` +
+      'falta a linha **Break the plan:** com `round 1` ou `not owed`.',
+    { recommendation: 'Um plano aprovado na tlc-spec-lean 3.2.0 não tem essa linha: planeje a feature de novo na 3.3.0.', local: true },
+  )
+  return await fail(`O plano ${planPath} não tem a linha **Break the plan:** preenchida. Nada foi feito.`)
+}
 if (!pre.has_request) {
   needUser(
     'action',
     'Build',
-    `Salvar o pedido original, literal, em ${featureDir}/request.md e rodar o workflow de novo: o revisor lê o pedido desse arquivo.`,
-    { recommendation: 'Um plano escrito pela tlc-plan, que não grava o request.md, segue no workflow tlc-dev-flow.', local: true },
+    `Salvar o pedido original (a issue com os comentários, ou a mensagem que pediu a feature), literal, em ${requestPath} e rodar o workflow de novo: o revisor lê o pedido desse arquivo.`,
+    { recommendation: 'A /tlc-spec-lean-plan grava esse arquivo ao planejar uma issue. Um plano escrito pela tlc-plan segue no workflow tlc-dev-flow.', local: true },
   )
-  return await fail(`Falta ${featureDir}/request.md. Nada foi feito.`)
+  return await fail(`Falta ${requestPath}. Nada foi feito.`)
 }
 if (!pre.clean) {
   const files = pre.files.join(', ')
@@ -570,7 +601,7 @@ if (!pre.clean) {
 // script, que já começa sem o contexto do autor, como a regra 5 pede.
 const build = await run(
   `Invoque a skill tlc-spec-lean (via Skill tool) e construa o plano aprovado em ${planPath}: a fase Build, de references/build.md. ` +
-    `A etapa anterior deste workflow conferiu a árvore limpa fora de .specs/ em ${pre.head}, na branch ${pre.branch}, a linha **Approved** e o ${featureDir}/request.md. ` +
+    `A etapa anterior deste workflow conferiu a árvore limpa fora de .specs/ em ${pre.head}, na branch ${pre.branch}, as linhas **Approved** e **Break the plan:** e o ${requestPath}. ` +
     'Mudança sem commit ou branch de feature que você encontrar agora vêm de uma tentativa anterior desta etapa: ' +
     'retome a partir delas pela tabela "Resuming work" de references/memory.md da skill, mantendo o que já foi feito. ' +
     'Se toda fatia já tem commit e a linha `**Review:**` já está escrita, não refaça nada: rode os comandos e retorne o estado. ' +
@@ -680,7 +711,7 @@ const contextoAutorizado = (etapa, prUrl) =>
 // ── Etapa 2: Review ─────────────────────────────────────────────────────────
 // O prompt é o de references/review.md da skill, em inglês e sem acréscimo: nada do que o autor
 // construiu, nenhuma pista de onde olhar. Uma diferença: lá o pedido vai colado no prompt, e este
-// script não lê arquivos, então o revisor lê o request.md ele mesmo, antes de qualquer outra coisa.
+// script não lê arquivos, então o revisor lê o captures/issue.md ele mesmo, antes de qualquer outra coisa.
 // A revisão roda uma vez por feature: com o review.md já em disco, de um run anterior, ela não se repete.
 phase('Review')
 
@@ -691,16 +722,24 @@ if (reviewOnDisk) {
 } else {
   review = await fresh(
     `Someone else implemented a feature in the repository at your working directory (branch ${build.branch}). ` +
-      `The user's request is in ${featureDir}/request.md, verbatim, with the captures it came with listed by path: read it before anything else. ` +
+      `The user's request is in ${requestPath}, verbatim, with the captures it came with listed by path: read it before anything else. ` +
       `The approved plan is ${planPath}, and the design captures it cites are in ${featureDir}/captures/. ` +
       `The work is every commit after ${build.base_sha}, plus anything uncommitted.\n\n` +
-      'Check whether everything the request and the spec ask for was implemented, and implemented correctly. Decide yourself how to check it. At least:\n' +
-      '- read the request sentence by sentence against what was built, not only the plan;\n' +
-      "- for a screen, open the running app at each capture's size and compare each captured state with its capture;\n" +
-      '- for each rule the spec names, read its test and say whether it would fail if the rule were wrong.\n\n' +
-      'Do not change the code, do not commit, and do not change the data the running app holds or anything outside the repository. ' +
+      'Check whether what was built does what the request and the spec ask. Decide yourself how to check it. At least:\n' +
+      "- read the request, and each reply quoted in the plan's `## Answers`, sentence by sentence against what was built, not only the criteria: a clause of a reply binds like the request;\n" +
+      "- for a screen, open the running app at each capture's size, bring it to each captured state, and inventory the capture: one row per thing it draws - " +
+      'each text, control, icon, colour, border, alignment, row height and spacing, and what fits in the window - marked `same` or `differs`, ' +
+      'with what the running screen shows instead. A difference the spec approves is noted, not counted. Write the rows to the review, one table per capture;\n' +
+      '- read the code hardest where behavior goes wrong: undo and reversal, money and rounding, bounds, the rules of the existing code the change must keep, ' +
+      'and each `## Must never` row on every path.\n\n' +
+      'Look for behavior that is wrong, not for tests that are weak: do not grade the tests. A suspicion that money, stock or data is lost or misstated, ' +
+      'that something is refused that should pass or let through that should be refused, or that a quoted reply is broken, gets one probe - ' +
+      'a throwaway test or request, kept in a scratch directory outside the repository - with its input and what it returned. Probe nothing else. ' +
+      'A suspicion no probe confirmed, a weak test and anything smaller is a note.\n\n' +
+      'Do not change the code, do not commit, and do not change the data the running app holds or anything outside the repository but that scratch directory. ' +
       'To reach a state the data does not have, stub the response in the browser or use a throwaway copy of the database, and say which in the review. ' +
-      `Write your verdict and each problem you find, with its evidence, to ${featureDir}/review.md, and reply with the same.\n\n` +
+      `Write to ${featureDir}/review.md, and reply with the same: your verdict; \`## Findings\`, each problem a probe confirmed, with the probe, ` +
+      'and each `differs` row; `## Notes`, the rest, one line each.\n\n' +
       'Environment\n' +
       '- Stay in this repository; do not change the workspace root.\n' +
       `- ${build.app_start ? `How to start the app, as the builder recorded it: ${build.app_start}` : 'The builder recorded no app to start for this feature.'}\n` +
@@ -717,23 +756,24 @@ if (reviewOnDisk) {
           verdict: { type: 'string', description: 'O veredito do review.md, em uma linha' },
           findings: {
             type: 'array',
-            description: 'Cada problema do review.md, ou vazio',
+            description: 'Cada item de `## Findings` do review.md: um problema que uma sonda confirmou ou uma linha `differs` do inventário de uma captura; ou vazio',
             items: {
               type: 'object',
               properties: {
                 problem: { type: 'string', description: 'O problema, em uma frase' },
-                evidence: { type: 'string', description: 'A evidência: arquivo e linha, o teste, a captura comparada' },
+                evidence: { type: 'string', description: 'A sonda, com a entrada e o que ela retornou; ou a captura e o que a tela mostra no lugar' },
               },
               required: ['problem', 'evidence'],
             },
           },
+          notes: { type: 'array', items: { type: 'string' }, description: 'Cada linha de `## Notes` do review.md, ou vazio' },
           summary: { type: 'string', description: 'O que foi conferido e como, em poucas frases' },
         },
-        required: ['verdict', 'findings', 'summary'],
+        required: ['verdict', 'findings', 'notes', 'summary'],
       },
     },
   )
-  if (review) log(`Revisão: ${review.verdict} (${review.findings.length} problema(s))`)
+  if (review) log(`Revisão: ${review.verdict} (${review.findings.length} achado(s), ${review.notes.length} nota(s))`)
   else log(`⚠️ A revisão não concluiu (${why('review (2ª tentativa)')}). O PR sai como draft.`)
 }
 const reviewed = !!review || reviewOnDisk
@@ -750,6 +790,9 @@ if (reviewed) {
       'e o que segue é a fix pass, de references/review.md, seção "Fix once". ' +
       'Se a linha `**Fix pass:** done` já está no plano, de uma tentativa anterior desta etapa, não corrija de novo: confira que a árvore está limpa, rode os comandos e retorne o estado. ' +
       SEM_USUARIO +
+      'A passada corrige os itens de `## Findings`. A sonda de cada achado vira um teste no repositório: a sonda ficou fora dele, numa pasta do revisor, ' +
+      'então escreva o teste a partir da entrada e do retorno que o review.md registra. ' +
+      'As linhas de `## Notes` ficam sem correção: copie cada uma em notes. ' +
       'Um achado de que você discorda fica como está: registre-o em kept, com o motivo. ' +
       'Escreva a linha `**Fix pass:**`, commite, e deixe a árvore limpa, inclusive do que o navegador do revisor deixou para trás. ' +
       'Faça só commits locais: o push e o PR são da etapa seguinte. ' +
@@ -770,6 +813,7 @@ if (reviewed) {
         properties: {
           fixed: { type: 'array', items: { type: 'string' }, description: 'Cada achado corrigido e o que mudou, ou vazio' },
           kept: { type: 'array', items: { type: 'string' }, description: 'Cada achado que ficou como está e o motivo, ou vazio' },
+          notes: { type: 'array', items: { type: 'string' }, description: 'Cada linha de `## Notes` do review.md, copiada como está, ou vazio' },
           needs_user: USER_ITEMS_SCHEMA,
           fix_pass_line: { type: 'string', description: 'A linha `**Fix pass:**` do plano, copiada como está' },
           commands: COMMAND_RESULTS_SCHEMA,
@@ -777,14 +821,14 @@ if (reviewed) {
           head: { type: 'string', description: 'SHA curto do HEAD final' },
           summary: { type: 'string', description: 'Resumo curto da fix pass' },
         },
-        required: ['fixed', 'kept', 'needs_user', 'fix_pass_line', 'commands', 'screenshots', 'head', 'summary'],
+        required: ['fixed', 'kept', 'notes', 'needs_user', 'fix_pass_line', 'commands', 'screenshots', 'head', 'summary'],
       },
     },
   )
   if (fix) {
     needUserItems('decision', 'Fix Pass', fix.needs_user)
     head = fix.head
-    log(`Fix pass em ${fix.head}: ${fix.fixed.length} corrigido(s), ${fix.kept.length} mantido(s)`)
+    log(`Fix pass em ${fix.head}: ${fix.fixed.length} corrigido(s), ${fix.kept.length} mantido(s), ${fix.notes.length} nota(s) do revisor`)
   } else {
     log(`⚠️ A etapa Fix Pass não concluiu (${why('fix-pass')}). O PR sai como draft.`)
   }

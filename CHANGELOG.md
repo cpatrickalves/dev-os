@@ -153,6 +153,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tlc-spec-lean` 3.3.0, synced from upstream (`a716115`), unchanged. The
+  plan records what must never happen and the third-party behavior it relies
+  on, and quotes the user's replies under `## Answers`. A plan with a
+  third-party write or a one-way door is broken by a fresh sub-agent before
+  the user sees it. The review compares each capture row by row and reports
+  as a finding only what a probe confirmed; the fix pass turns each probe
+  into a test. The skill no longer writes `request.md`.
+- `tlc-spec-lean-workflow` 2.0.0 follows `tlc-spec-lean` 3.3.0. The reviewer
+  gets the skill's new prompt and reads the request from
+  `captures/issue.md`, where `/tlc-spec-lean-plan` saves it. The run stops
+  before building without that file, or without the plan's
+  `**Break the plan:**` line: the break round runs in the planning session,
+  because a workflow agent cannot start a sub-agent. The fix pass turns each probe into a
+  test, and the reviewer's notes, which it does not fix, are listed in the
+  PR comment. A plan approved in 3.2.0 is planned again in 3.3.0.
+- `/tlc-spec-lean-plan` 2.0.0 saves the issue, its comments and the linked
+  issues in `captures/issue.md`, named in the plan's `## Sources`, and gives
+  that file to the skill's break round as the request. It no longer writes
+  `request.md`.
+- `tlc-plan-view` 1.3.0 shows what `tlc-spec-lean` 3.3.0 added to the plan:
+  one item per `Must never` and `External behavior` row, the
+  `**Break the plan:**` line and the `## Answers` replies. `build.mjs`
+  checks them as literals, and a finding the break round kept without
+  changing the plan is a pending decision. A plan without those sections
+  builds as before.
+
 - `grill-with-ui` 1.4.0: `serve` listens on the LAN by default and prints
   the LAN URL with its `?t=` token, so the page can be answered from another
   machine on the network without asking for `--lan`. With no LAN interface it

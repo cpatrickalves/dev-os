@@ -4,7 +4,7 @@ description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a g
 argument-hint: "<issue id or URL> [base branch]"
 disable-model-invocation: true
 metadata:
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # TLC Spec Lean: plan an issue
@@ -31,17 +31,21 @@ Done when every linked issue is read, or named to the user as unreachable.
 
 ## 2. Plan with tlc-spec-lean
 
-Invoke the tlc-spec-lean skill and follow its Plan phase until the plan is presented. Three
+Invoke the tlc-spec-lean skill and follow its Plan phase until the plan is presented. Four
 things differ here:
 
-- **`request.md` carries the issue.** The workflow's reviewer checks the build against that file
-  sentence by sentence, and it is the only place the request reaches the reviewer. After the user's
-  message it holds the issue's id, title and URL, its description, and each comment in order with
-  author and date, all verbatim; then, for each linked issue, its id, title, how it is linked and,
-  verbatim, the passages that bear on this work. Attached images and files go into `captures/`,
-  listed by path. Done when every comment of the issue has its entry.
-- **`plan.md` is always written**, also for the small change the skill lets through with
-  `request.md` alone: the workflow takes only a `plan.md`.
+- **`captures/issue.md` carries the issue**, saved before the first question. The workflow's
+  reviewer runs without this conversation and checks the build against that file sentence by
+  sentence: it is the only place the request reaches the reviewer. After the user's message it
+  holds the issue's id, title and URL, its description, and each comment in order with author and
+  date, all verbatim; then, for each linked issue, its id, title, how it is linked and, verbatim,
+  the passages that bear on this work. Attached images and files go beside it in `captures/`,
+  listed by path. The issue's line in the plan's `## Sources` names the file. Done when every
+  comment of the issue has its entry.
+- **The request is that file.** Where the skill's break round quotes the user's request, paste the
+  file's content.
+- **`plan.md` is always written**, also for the small change the skill builds without one: the
+  workflow takes only a `plan.md`.
 - **A comment or a linked issue that contradicts the description is a gray area**: ask which one
   holds.
 
