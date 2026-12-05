@@ -153,6 +153,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `matt-code-review` 1.1.0, synced from upstream (`793bb19`): the review
+  covers the changes since the fixed point with `git diff --merge-base`,
+  which includes uncommitted work, plus the untracked files. It compared only
+  the commits up to `HEAD`.
 - `tlc-spec-lean` 3.3.0, synced from upstream (`a716115`), unchanged. The
   plan records what must never happen and the third-party behavior it relies
   on, and quotes the user's replies under `## Answers`. A plan with a
