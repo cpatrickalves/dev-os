@@ -1,6 +1,6 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '2.4.0',
+  version: '2.4.1',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
@@ -20,7 +20,7 @@ export const meta = {
 //   4 revisores; "small" força os 2 do painel pequeno.
 // - html: false dispensa a versão HTML do relatório final, para o chamador que só usa o markdown.
 // - called_by: nome do workflow que chamou este, registrado no relatório de avaliação.
-// O dev-flow e o tlc-spec-lean-workflow chamam este workflow com workflow(). O aninhamento
+// O tlc-spec-lean-workflow chama este workflow com workflow(). O aninhamento
 // só vai até um nível, então este script não pode chamar workflow().
 const input = typeof args === 'string' ? { pr: args } : args ?? {}
 const prRef = String(input.pr ?? '').trim()
