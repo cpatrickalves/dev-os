@@ -26,16 +26,15 @@ plugins:
     marketplace: claude-plugins-official
     scope: user
 
+  - name: linear
+    description: Linear issue tracker tools (official)
+    marketplace: claude-plugins-official
+    scope: user
+
   - name: thermos
     description: Thermo-nuclear branch review (Dev-OS marketplace)
     marketplace: dev-os
     marketplace_source: .
-    scope: user
-
-  - name: andrej-karpathy-skills
-    description: Andrej Karpathy guideline skills
-    marketplace: karpathy-skills
-    marketplace_source: multica-ai/andrej-karpathy-skills
     scope: user
 
   - name: pyright-lsp

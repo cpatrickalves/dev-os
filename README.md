@@ -114,7 +114,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 
 ### External plugins and skills
 
-Third-party assets that are installed, not copied, are declared in two YAML catalogs at the repo root. To add one, add an entry to the YAML; the scripts build the install and update commands from its fields.
+Third-party assets that are installed, not copied, are declared in YAML catalogs at the repo root. To add one, add an entry to the YAML; the scripts build the install and update commands from its fields.
 
 **Plugins** — [`external-plugins.yaml`](external-plugins.yaml), installed with `scripts/install-plugins.sh`.
 
@@ -123,8 +123,8 @@ Third-party assets that are installed, not copied, are declared in two YAML cata
 | `github` | official | user | GitHub plugin |
 | `claude-md-management` | official | user | CLAUDE.md management |
 | `claude-code-setup` | official | user | Claude Code setup helper |
+| `linear` | official | user | Linear issue tracker tools, used by `/tlc-spec-lean-plan` and the workflows to read and move issues |
 | `thermos` | dev-os (this repo, `plugins/`) | user | Thermo-nuclear branch review |
-| `andrej-karpathy-skills` | [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) | user | Andrej Karpathy guideline skills |
 | `pyright-lsp` | official | project | Python type checking |
 | `typescript-lsp` | official | project | TypeScript type checking |
 | `frontend-slides` | [zarazhangrui/frontend-slides](https://github.com/zarazhangrui/frontend-slides) | project | Frontend slides |
@@ -149,9 +149,16 @@ Third-party assets that are installed, not copied, are declared in two YAML cata
 |---------|--------|-------|-------------|
 | `langchain-skills` | [langchain-ai/langchain-skills](https://github.com/langchain-ai/langchain-skills) | project | LangChain, LangGraph and Deep Agents skills |
 | `shadcn-ui` | [shadcn/ui](https://ui.shadcn.com/docs/skills) | project | shadcn/ui skills |
-| `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-discover`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo` |
-| `mattpocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | global | Matt Pocock skills: `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `setup-ts-deep-modules`, `wayfinder`, `setup-matt-pocock-skills`, `retro`, `grill-me`, `grilling`, `grill-with-docs`, `handoff`, `writing-for-agents` |
+| `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-discover`, `tlc-prd`, `tlc-tickets`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo`, `domain-analysis`, `codenavi`, `legacy-migration-planner` |
+| `mattpocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | global | Matt Pocock skills: `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `setup-ts-deep-modules`, `wayfinder`, `setup-matt-pocock-skills`, `retro`, `grill-me`, `grilling`, `grill-with-docs`, `handoff`, `writing-for-agents` |
+| `bm-skills` | [buildermethods/bm-skills](https://github.com/buildermethods/bm-skills) | global | Builder Methods skill: `bm-prd-creator` (PRD and milestones from a structured interview) |
 | `tlc-playwright` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | project | Tech Leads Club skill: `playwright-skill` (browser automation and testing) |
+
+**MCP servers** — [`external-mcps.yaml`](external-mcps.yaml), added with `scripts/install-mcps.sh` through `claude mcp add`. Remote servers only (`http` or `sse`), without headers: a key does not belong in a versioned file, and a server that needs a sign-in is authenticated afterwards with `claude mcp login <name>`. A server whose URL is already connected under another name (a claude.ai connector, a plugin) is skipped, so its tools do not load twice.
+
+| Server | URL | Scope | Description |
+|--------|-----|-------|-------------|
+| `context7` | `https://mcp.context7.com/mcp` | user | Current documentation and code examples for libraries and APIs |
 
 Third-party skills copied into `skills/` (such as `unslop`, `show-me` and `grill-with-ui`) record their upstream in frontmatter: `metadata.source` (a GitHub `tree/<ref>/<dir>` URL of the skill directory, or a gist URL with a `#file-<name>` anchor), `metadata.last_synced` (the date of the last copy from upstream, which is what marks a skill as third-party) and `metadata.local_changes` (what was adapted locally, or `"None."`). A copy whose scripts or references were changed also keeps a `local-changes.md` beside `SKILL.md`, with one entry per change: what, why, where, the test that covers it and when to drop it. A sync never touches that file, and it says what to check after one. Own skills that are only inspired by external material cite it in `metadata.reference` instead.
 
@@ -171,13 +178,12 @@ Multi-agent workflow scripts in `workflows/`, installed globally into `~/.claude
 
 | Workflow | Description |
 |----------|-------------|
-| `dev-flow` | Implement a markdown plan, open a PR, review it with the `code-review-flow` reviewers, apply the fixes, and audit the docs |
 | `code-review-flow` | Review an existing PR with several reviewers in parallel (`REVIEWERS` in the script) have verifiers judge every finding against the code in parallel batches, and produce a final report plus a reviewer evaluation in `~/.claude/review-evals/` (severity, verdict and rejection category per finding, built by the script); a PR that changes fewer than 200 production lines (tests, docs and lockfiles excluded) gets the two-reviewer panel, any other gets all four, and `tier: "full"` or `tier: "small"` in `args` overrides the choice; every reviewer reads the PR's description and its comments (general, reviews and inline), the PR's issue and its comments (tracker detected per project), the related issues, the repository's coding standards, the CI result on the head and, when given, the feature plan, from one shared worktree at the head; works with GitHub, GitLab and Azure DevOps |
 | `tlc-spec-lean-workflow` | Take a plan approved in `tlc-spec-lean` to a reviewed PR: build it slice by slice, have a fresh agent review it against the request, make the one fix pass, open the PR, review it with `code-review-flow` and the plan, apply the fixes, audit the docs, run the repository's own test, build and lint commands as the gate, and close with one PR comment that lists what is left for the user |
 
 Each script carries `version: 'X.Y.Z'` in its `meta`, raised by every commit that changes it (`scripts/check.sh` enforces it).
 
-`dev-flow` and `tlc-spec-lean-workflow` run `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; each takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
+`tlc-spec-lean-workflow` runs `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; it takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
 
 The final report's HTML explains each high and medium finding with a `show-me` view, uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed; `html: false` in `args` skips the page, and `tlc-spec-lean-workflow` passes it. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
 
@@ -216,9 +222,11 @@ dev-os/
 ├── scripts/               # Import/install helper scripts + check.sh
 ├── .githooks/             # pre-commit: runs scripts/check.sh
 ├── docs/                  # Reference notes (LangGraph practices)
+├── software-factory/      # My development flow, step by step, see software-factory/README.md
 ├── external-plugins.yaml  # External plugins to install
 ├── external-mods.yaml     # Claude Code mods to install or uninstall
 ├── external-skills.yaml   # External skill packages to install
+├── external-mcps.yaml     # MCP servers to add
 ├── CONTEXT.md             # Domain glossary
 ├── .claude-plugin/        # marketplace.json: lists plugins/ as the dev-os marketplace
 └── .claude/               # Local session state (gitignored)
@@ -250,6 +258,8 @@ The skills cover the full stack I work with daily — from FastAPI backends and 
    `~/dev-os/scripts/manage-mods.sh install` (or `uninstall`). With the `skins` mod
    installed and Claude Code opened once, `~/dev-os/scripts/import-skins.sh` gives it
    the skins and settings versioned in [`configs/claude-skins`](configs/README.md).
+   MCP servers go through `~/dev-os/scripts/install-mcps.sh` (`--dry-run` to only see
+   what it would add).
 4. Once per machine, run `~/dev-os/scripts/setup-skill-hook.sh` to log skill usage,
    `~/dev-os/herdr/setup-hccr.sh` on machines with herdr-core to get
    [`hccr`](herdr/README.md#hccr),

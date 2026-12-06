@@ -22,9 +22,9 @@ skills:
     scope: project
 
   - name: tlc-skills
-    description: Tech Leads Club skills for discovery, design docs, threat modeling, decisions, PR review and demo videos (tlc-spec-lean is copied into skills/)
+    description: Tech Leads Club skills for discovery, PRDs, board tickets, design docs, threat modeling, decisions, PR review, demo videos, and domain, codebase and legacy migration analysis (tlc-spec-lean is copied into skills/)
     source: tech-leads-club/agent-skills
-    skills: tlc-discover, technical-design-doc-creator, security-threat-model, the-fool, the-judge, demo
+    skills: tlc-discover, tlc-prd, tlc-tickets, technical-design-doc-creator, security-threat-model, the-fool, the-judge, demo, domain-analysis, codenavi, legacy-migration-planner
     scope: global
 
   - name: tlc-playwright
@@ -34,7 +34,13 @@ skills:
     scope: project
 
   - name: mattpocock-skills
-    description: Matt Pocock skills for domain modeling, design, debugging, planning, grilling and handoff (code-review is copied as matt-code-review)
+    description: Matt Pocock skills for domain modeling, design, architecture review, debugging, planning, grilling and handoff (code-review is copied as matt-code-review)
     source: mattpocock/skills
-    skills: domain-modeling, diagnosing-bugs, codebase-design, setup-ts-deep-modules, wayfinder, setup-matt-pocock-skills, retro, grill-me, grilling, grill-with-docs, handoff, writing-for-agents
+    skills: domain-modeling, diagnosing-bugs, codebase-design, improve-codebase-architecture, setup-ts-deep-modules, wayfinder, setup-matt-pocock-skills, retro, grill-me, grilling, grill-with-docs, handoff, writing-for-agents
+    scope: global
+
+  - name: bm-skills
+    description: Builder Methods PRD creator, a structured interview that produces a PRD and ready-to-build milestones
+    source: buildermethods/bm-skills
+    skills: bm-prd-creator
     scope: global

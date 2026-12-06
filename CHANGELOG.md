@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `software-factory/`: my development flow, step by step (setup, project
+  planning, task planning, the run of `tlc-spec-lean-workflow`, retro and the
+  periodic reviews), with the skill, workflow or plugin behind each step and
+  an inventory of where each one lives in Dev-OS. It replaces the Notion
+  block the flow was documented in.
+
+- `external-mcps.yaml` and `scripts/install-mcps.sh`: a catalog of MCP
+  servers, added with `claude mcp add`. Remote servers only, without headers.
+  A server whose URL is already connected under another name (a claude.ai
+  connector, a plugin) is skipped. First entry: `context7`.
+
+- `external-skills.yaml`: `tlc-tickets`, `tlc-prd`, `domain-analysis`,
+  `codenavi` and `legacy-migration-planner` in `tlc-skills`,
+  `improve-codebase-architecture` in `mattpocock-skills`, and the new entry
+  `bm-skills` (`bm-prd-creator`). `external-plugins.yaml`: `linear`. All are
+  cited by the flow in `software-factory/`.
+
 - `scripts/build-plugin.sh`: builds the claude.ai plugin of
   `knowledge-distiller` from its `SKILL.md`, as
   `dist/knowledge-distiller-<version>.zip`. The copy drops
@@ -440,6 +457,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- `dev-flow` workflow: no longer used; `tlc-spec-lean-workflow` (2.0.2) no
+  longer points to it for plans that did not come from `tlc-spec-lean`.
+  `update-all.sh` does not delete an installed asset whose source left the
+  clone: remove `~/.claude/workflows/dev-flow.js` by hand.
+- `andrej-karpathy-skills` from `external-plugins.yaml`: no longer used. An
+  installed copy stays until `claude plugin uninstall
+  andrej-karpathy-skills@karpathy-skills`.
 - `tlc-plan`, `tlc-implement` and the `tlc-dev-flow` workflow (issue #25):
   `tlc-spec-lean` and `tlc-spec-lean-workflow` replace them, and upstream
   works only on `tlc-spec-lean`. `update-all.sh` does not delete an installed

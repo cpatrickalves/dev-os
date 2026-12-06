@@ -1,0 +1,427 @@
+# Fluxo de desenvolvimento
+
+Como uma ideia vira um PR revisado, etapa por etapa, com a skill, o workflow ou o plugin que executa cada uma.
+
+- **Fonte:** este documento. O bloco do Notion de onde ele veio, ["Versão 3.0 (10/2026)" na página AI SDLC](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778), foi corrigido em 2026-12-06 para dizer o mesmo. Ver [Sincronização com o Notion](#sincronização-com-o-notion).
+- **Conferido em:** 2026-12-06, contra as versões da tabela [Versões conferidas](#versões-conferidas).
+
+## Visão geral
+
+```mermaid
+flowchart TD
+    A[Setup da máquina e do repositório] --> B[Planejamento do projeto]
+    B --> C[Issue no tracker]
+    C --> D{A issue está bem definida?}
+    D -- vaga --> E[grill-with-docs]
+    D -- sem forma --> F[tlc-discover]
+    D -- sim --> G[tlc-spec-lean-plan]
+    E --> G
+    F --> G
+    G --> H{Plano aprovado?}
+    H -- revisar --> I[the-fool, tlc-plan-view, grill]
+    I --> G
+    H -- sim --> J[tlc-spec-lean-workflow]
+    J --> K[PR com resumo do run]
+    K --> L[Pessoa resolve pendências e faz o merge]
+    L --> M[retro]
+```
+
+| Fase | Frequência | Quem conduz | Entrega |
+| --- | --- | --- | --- |
+| [1. Setup](#1-setup) | Uma vez por máquina e uma vez por repositório | Pessoa | Skills instaladas, checks automáticos, `AGENTS.md` |
+| [2. Planejamento do projeto](#2-planejamento-do-projeto) | Uma vez por projeto ou por design doc | Pessoa com o agente | Design doc e tickets no tracker |
+| [3. Planejamento da tarefa](#3-planejamento-da-tarefa) | Uma vez por issue | Pessoa com o agente | `plan.md` aprovado |
+| [4. Execução](#4-execução-com-o-tlc-spec-lean-workflow) | Uma vez por plano | Workflow, sem perguntas | PR revisado, gate verde, issue em In Review |
+| [5. Retrospectiva](#5-retrospectiva) | Ao fim de uma sessão difícil | Pessoa | Novos checks e padrões de código |
+| [6. Revisões periódicas](#6-revisões-periódicas) | A cada 15 dias | Pessoa | Ideias de refatoração que voltam ao início do fluxo |
+
+## 1. Setup
+
+### 1.1 Na máquina
+
+Com o Dev-OS clonado em `~/dev-os`:
+
+```bash
+~/dev-os/scripts/install-external-skills.sh   # pacotes de external-skills.yaml (Matt Pocock, Tech Leads Club)
+~/dev-os/scripts/install-plugins.sh           # plugins de external-plugins.yaml
+~/dev-os/scripts/install-mcps.sh              # servidores MCP de external-mcps.yaml (Context7)
+~/dev-os/scripts/import-workflows.sh          # tlc-spec-lean-workflow, code-review-flow
+~/dev-os/scripts/setup-skill-hook.sh          # registro de uso de skills
+```
+
+Depois de um `git pull`, `~/dev-os/scripts/update-all.sh` atualiza o que já está instalado.
+
+As skills do Matt Pocock seguem o guia [AI Skills for Real Engineers](https://www.aihero.dev/skills).
+
+### 1.2 No repositório do projeto
+
+Execute nesta ordem. A ordem importa porque a `/setup-matt-pocock-skills` edita o `CLAUDE.md` quando ele existe e só edita o `AGENTS.md` quando não há `CLAUDE.md`. Se ela rodar antes do rename, o bloco `## Agent skills` é gravado no arquivo que será renomeado, ou os dois arquivos passam a coexistir.
+
+```mermaid
+flowchart LR
+    A["import-skills.sh<br/>import-agents.sh"] --> B["/init<br/>CLAUDE.md → AGENTS.md"]
+    B --> C[claude-md-improver<br/>instruções permanentes]
+    C --> D["/setup-matt-pocock-skills"]
+    D --> E["/setup-automated-checks"]
+    E --> F[claude-code-setup<br/>recomendações]
+    D -.grava.-> D1["docs/agents/*.md<br/>bloco Agent skills"]
+    E -.grava.-> E1["make check, hooks, CI<br/>CODING_STANDARDS.md"]
+```
+
+1. **Importe as skills do Dev-OS**: `~/dev-os/scripts/import-skills.sh` e `~/dev-os/scripts/import-agents.sh`.
+2. **Crie o `AGENTS.md`**:
+   - Execute `/init` e renomeie o `CLAUDE.md` gerado para `AGENTS.md`.
+   - Peça: `Use the claude-md-improver skill to improve my CLAUDE.md file` (plugin `claude-md-management`). Repita de tempos em tempos.
+   - Acrescente as [instruções permanentes](#instruções-permanentes-do-agentsmd) e faça os ajustes manuais.
+   - Instruções que valem só para parte do código vão para `.claude/rules/*.md` com `paths:` no frontmatter, não para o `AGENTS.md`. Elas só entram no contexto quando o agente toca os arquivos do padrão.
+3. **`/setup-matt-pocock-skills`**, uma vez. Ela pergunta onde ficam as issues e como é o layout dos documentos de domínio, e grava:
+   - `docs/agents/issue-tracker.md` e `docs/agents/domain.md`;
+   - `docs/agents/triage-labels.md`, só quando a skill `triage` está instalada;
+   - o bloco `## Agent skills` no `AGENTS.md`.
+
+   Ela não cria o `GLOSSARY.md`. O glossário nasce quando a `domain-modeling` resolve o primeiro termo, o que acontece dentro da `grill-with-docs` e da `grill-with-ui`. Ter um vocabulário compartilhado com o agente é o motivo desta etapa: os dois lados passam a usar os mesmos termos.
+4. **`/setup-automated-checks`**. Instala os checks determinísticos e escreve os arquivos que o code review lê:
+   - lint e formatação (ruff ou Biome), tipos (mypy `strict` ou `tsc`), testes com cobertura (pytest ou Vitest);
+   - testes separados em unitários sem rede, integração e quarentena;
+   - gitleaks para segredos, conferência do lockfile e build;
+   - hooks de pre-commit e pre-push;
+   - `make check` como ponto único de entrada, e o CI no GitHub Actions rodando os mesmos alvos;
+   - `CODING_STANDARDS.md` com as regras que dependem de julgamento, e ponteiros no `AGENTS.md`.
+
+   Com o argumento `audit`, ela só mostra a tabela do que falta. Em projeto existente, pergunta entre corrigir agora ou registrar uma linha de base que não pode crescer.
+5. **Plugin `claude-code-setup`**: peça `recommend automations for this project`. Ele lê o repositório e recomenda hooks, subagentes, skills, plugins e servidores MCP.
+
+### Instruções permanentes do `AGENTS.md`
+
+<details>
+<summary>Texto em PT-BR</summary>
+
+```markdown
+# Preferências do usuário
+
+Você é um executor tático sob supervisão de um responsável humano. Não tome decisões de arquitetura, de lógica de negócio ou de produto de forma silenciosa. Quando um requisito for ambíguo, nomeie a ambiguidade e pergunte, a menos que a escolha tenha sido explicitamente delegada a você.
+
+- Use o modo de planejamento (plan mode) também para etapas de verificação, não apenas de construção.
+- Nunca mencione IDs de issues no código ou em comentários de código.
+- Inclua o ID da issue no título do commit, mas nunca mencione Claude em mensagens de commit.
+- Comunique-se sempre em PT-BR com linguagem clara e fácil de entender. Ao explicar um conceito ou problema técnico, descreva primeiro o problema em linguagem cotidiana — com exemplos concretos quando ajudarem — e só depois passe aos termos técnicos. Não presuma que o jargão é conhecido; explique cada termo técnico na primeira ocorrência.
+- Na comunicação e na escrita, seja objetivo e profissional; não use metáforas nem termos antropomórficos que substituam a explicação, e evite anglicismos que tenham equivalente natural em português (mantendo apenas os consagrados, como smoke test, hash, JWT, token).
+- Escreva tudo (docs, commits, PRs, arquivos md etc.) em PT-BR seguindo a skill `improve-tech-writing`.
+- Delegue pesquisa, exploração e análise paralela a subagents. Um foco por subagent, para execução concentrada.
+- Nunca marque uma tarefa como concluída sem provar que funciona. Rode testes, confira logs, demonstre a correção.
+- Antes de abrir um PR, use a skill `docs-generator` e atualize a documentação correspondente.
+- Não é preciso commitar arquivos de spec e plano; eles devem existir apenas localmente durante o desenvolvimento, e o que for relevante deve virar documentação do projeto.
+- Context7 MCP: Utilize sempre o Context7 quando eu precisar acessar documentação de bibliotecas/APIs. Isso significa que você deve usar automaticamente as ferramentas do Context7 MCP para identificar bibliotecas e obter suas documentações, sem que eu precise solicitar isso explicitamente.
+
+## Tracer bullets
+
+- Ao construir funcionalidades, implemente primeiro uma fatia mínima de ponta a ponta, colha feedback e só então expanda.
+- O termo tracer bullet vem do livro The Pragmatic Programmer: escreva código que gere feedback o mais cedo possível. Tracer bullets são fatias pequenas de funcionalidade que atravessam todas as camadas do sistema, permitindo testar e validar a abordagem cedo. Isso ajuda a identificar problemas potenciais e confirma que a arquitetura geral é sólida antes de investir tempo significativo no desenvolvimento.
+```
+
+</details>
+
+A versão em inglês, que continua no Notion, tem quatro blocos que a versão em PT-BR não tem: ler `docs/06-design/DESIGN.md` antes de mexer em frontend; todo plano ser autocontido e começar pelo propósito; o formato do título do PR com `pnpm lint` e `pnpm test` antes do commit; e as regras de comentários.
+
+Essas instruções dependem de três itens do Dev-OS: a skill `improve-tech-writing`, a skill `docs-generator` e o servidor MCP Context7, declarado em `external-mcps.yaml`.
+
+## 2. Planejamento do projeto
+
+```mermaid
+flowchart LR
+    A([Ideia vaga]) --> B[tlc-discover]
+    B --> C[".design/&lt;name&gt;.md"]
+    C --> D[grill-with-ui]
+    D --> E["Design doc revisado<br/>GLOSSARY.md, ADRs"]
+    E --> F[tlc-tickets]
+    F --> G([Tickets no tracker])
+```
+
+1. **`tlc-discover`**
+   - Entrada: uma ideia vaga.
+   - Saída: `.design/<name>.md`, um design doc com o problema, as decisões e as fatias verticais.
+   - Frequência: uma vez por projeto.
+   - Alternativas: `tlc-prd`, que produz só o PRD e para antes do design técnico; ou o [PRD-Creator](https://github.com/buildermethods/bm-skills), que cria o PRD e os milestones.
+2. **`grill-with-ui`**
+   - Entrada: o design doc.
+   - O que faz: entrevista numa página local do navegador, com todas as perguntas da rodada visíveis, cada uma com a recomendação do agente. Ao finalizar, grava `.grills/<slug>-grill.md`, aplica as decisões no documento revisado, grava os termos no `GLOSSARY.md` e oferece ADRs.
+   - Em servidor remoto por SSH, a página usa as portas 4700 a 4704 (`docs/grill-with-ui-remote.md`).
+3. **`tlc-tickets`**
+   - Entrada: o design doc.
+   - Saída: tickets com problema, critérios EARS, limites e decisões, criados no tracker (Linear, Jira ou GitHub Issues) depois de uma confirmação.
+   - Frequência: uma vez por design doc.
+
+## 3. Planejamento da tarefa
+
+### 3.1 Refinar a issue
+
+Escolha um caminho:
+
+| Situação da issue | Caminho |
+| --- | --- |
+| Já decidida, mas vaga | `/grill-with-docs` |
+| Sem forma | `tlc-discover` |
+| Menos de três arquivos e nenhuma decisão difícil de reverter | Direto para o [3.2](#32-gerar-o-plano-com-a-tlc-spec-lean-plan) |
+
+**`/grill-with-docs`** chama duas skills. A `grilling` entrevista em rodadas até não sobrar decisão pendente. A `domain-modeling` grava os termos no `GLOSSARY.md` e as decisões difíceis de reverter em `docs/adr/`. Ela não gera plano nem spec.
+
+**`tlc-discover`** vale para três casos: ainda não está claro se a feature deve ser feita; existem duas arquiteturas possíveis; errar sai caro, como numa migração de dados ou num contrato público.
+
+- Ela gera `.design/<name>.md`, que é entrada da `tlc-spec-lean`. Passe o path desse arquivo na chamada do planejamento e, na revisão, confira se ele aparece em `## Sources` do `plan.md`.
+- Ela não grava o `GLOSSARY.md`. Se o projeto usa glossário, rode a `domain-modeling` depois.
+
+### 3.2 Gerar o plano com a `/tlc-spec-lean-plan`
+
+```
+/tlc-spec-lean-plan <ISSUE-ID> [branch base]
+```
+
+A skill executa quatro passos:
+
+```mermaid
+flowchart TD
+    A([Issue]) --> B[Move a issue para In Progress]
+    B --> C[Lê a issue, os comentários,<br/>os anexos e as issues ligadas]
+    C --> D["Grava captures/issue.md"]
+    D --> E[Pergunta as decisões de produto]
+    E --> F[Escreve o plan.md]
+    F --> G{Escreve em terceiros ou<br/>tem decisão difícil de desfazer?}
+    G -- sim --> H[Sub-agente novo tenta<br/>quebrar o plano]
+    G -- não --> I[Break the plan: not owed]
+    H --> J[validate_plan.py]
+    I --> J
+    J --> K[logbook: aprovar o plano]
+    K --> L{O que vem agora?}
+    L -- Grill with docs --> M[grilling + domain-modeling]
+    L -- Grill with UI --> N[grill-with-ui]
+    L -- outra resposta --> O[Ajusta o plano]
+    M --> P[Decisões entram no plan.md]
+    N --> P
+    O --> J
+    P --> J
+    L -- Approve and hand over --> Q[Linha Approved]
+    Q --> R[logbook: plano aprovado]
+    R --> S([Comando do tlc-spec-lean-workflow])
+```
+
+1. **Move a issue para In Progress e lê a issue.** O tracker é descoberto pelo formato do ID e pelos sinais do projeto. Depois ela lê a descrição, todos os comentários, os anexos e cada issue ligada, um nível de profundidade.
+2. **Planeja com a `tlc-spec-lean`.**
+   - Grava a issue, os comentários e os trechos relevantes das issues ligadas em `.specs/features/<feature>/captures/issue.md`, antes da primeira pergunta. O revisor do workflow roda sem esta conversa e lê o pedido desse arquivo.
+   - Pergunta toda decisão de produto, com recomendação, antes de apresentar o plano. Um comentário ou uma issue ligada que contradiz a descrição vira pergunta.
+   - Sempre escreve o `plan.md`, inclusive para a mudança pequena que a `tlc-spec-lean` sozinha construiria sem plano, porque o workflow só aceita um `plan.md`.
+   - Quando o plano escreve em sistema de terceiros ou tem decisão difícil de desfazer, um sub-agente novo tenta quebrá-lo antes de o plano ser apresentado: procura como ele causaria dano se fosse construído como está. É uma rodada só, e o resultado fica na linha `**Break the plan:**`. Sem esses dois casos, a linha registra `not owed`.
+   - Roda `validate_plan.py` antes de apresentar.
+3. **Registra no logbook e pergunta o próximo passo.** Antes da pergunta, a skill `logbook` grava o path do `plan.md` e a pendência "aprovar o plano", para que uma sessão futura saiba onde o trabalho parou. As opções:
+   - **Grill with docs**: a entrevista no terminal, com `grilling` e `domain-modeling` sobre o `plan.md`.
+   - **Grill with UI**: a `grill-with-ui` com o `plan.md` como documento de origem.
+   - **Approve and hand over**: esta escolha é a aprovação. A skill escreve a linha `**Approved**` com as palavras do usuário.
+
+   Depois de um grill, o que foi decidido entra no `plan.md`, o validador roda e a pergunta volta. Qualquer outra resposta é tratada como feedback sobre o plano. Só a terceira opção encerra o passo.
+4. **Entrega o comando do workflow.** O logbook passa a dizer "plano aprovado", e a skill termina com o comando preenchido. Ela lista os arquivos alterados fora de `.specs/`, porque o workflow não inicia com a árvore suja.
+
+Uma decisão ainda em aberto não deve ser resolvida dentro do plano. Ela é resolvida antes, com um ADR, um RFC ou um spike, e o plano registra só a opção vencedora. A `grill-with-docs` produz os ADRs e o glossário, e cumpre esse papel.
+
+### 3.3 Revisar o plano antes de aprovar
+
+A revisão acontece enquanto a pergunta do passo 3 está aberta:
+
+- **`tlc-plan-view`** para ler o plano. Ela gera uma página de revisão (artifact do Claude ou HTML local) que mantém cada critério, porta e premissa literal e acrescenta explicações em linguagem simples, diagramas, as decisões pendentes e um botão que copia o feedback.
+- **`the-fool`** quando houver desconfiança das escolhas do plano. Ela só contesta; não propõe solução.
+- **Grill** (opção 1 ou 2 da pergunta) quando o plano tiver linhas em `## Landing`, ou seja, decisões difíceis de reverter.
+
+## 4. Execução com o `tlc-spec-lean-workflow`
+
+```javascript
+Workflow({name: "tlc-spec-lean-workflow", args: {plan: "<path absoluto do plan.md>", issue: "DEV-XXX", base: "main"}})
+```
+
+- `args` aceita `{plan, issue?, base?, review_tier?}`.
+- Sem `base`, o workflow usa a branch que o `CONTRIBUTING.md`, o `AGENTS.md` ou o `CLAUDE.md` indicam para PRs; sem regra escrita, a branch padrão.
+- Sem `issue`, a etapa Build procura o ID no plano.
+- O workflow só aceita planos da `tlc-spec-lean` 3.3.0 ou posterior.
+
+**Conferência inicial.** Antes de construir, o workflow confere quatro coisas e para se faltar uma: a árvore limpa fora de `.specs/`, a linha `**Approved**`, a linha `**Break the plan:**` e o arquivo `captures/issue.md`.
+
+**Sem perguntas.** Ninguém responde durante o run. Onde a skill mandaria perguntar, o agente segue a fonte que vincula, ou o critério como foi aprovado, e devolve a pergunta como pendência do usuário, com um caso concreto e a opção recomendada.
+
+```mermaid
+flowchart TD
+    A([plan.md aprovado]) --> B{Conferência inicial<br/>passa?}
+    B -- não --> X1([Para: nada foi feito])
+    B -- sim --> C[1. Build<br/>um commit por fatia]
+    C --> D[2. Review<br/>agente novo, review.md]
+    D --> E[3. Fix Pass<br/>uma passada]
+    E --> F[4. PR]
+    F --> G{Revisão e fix pass fechados<br/>e comandos verdes?}
+    G -- não --> X2[PR em draft]
+    G -- sim --> H[5. Code Review<br/>code-review-flow]
+    H --> I[6. PR Fixes]
+    I --> J[7. Docs Audit<br/>docs-generator]
+    J --> K{8. Gate verde?}
+    K -- não --> L[Um reparo]
+    L --> K2{Gate verde?}
+    K2 -- não --> X3[PR volta a draft]
+    K -- sim --> M[9. Logbook]
+    K2 -- sim --> M
+    X2 --> M
+    X3 --> M
+    M --> N(["Comentário no PR, relatório em .claude/runs/,<br/>issue em In Review se verde"])
+```
+
+A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
+
+| # | Etapa | Modelo | O que faz |
+| --- | --- | --- | --- |
+| 1 | Build | opus | A `tlc-spec-lean` constrói o plano fatia por fatia, com um commit por fatia. Só faz commits locais. Se ela recusar o plano, o workflow para. |
+| 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
+| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e roda os comandos de teste, build e lint. As notas não são corrigidas. Não há segunda revisão. |
+| 4 | PR | sonnet | Faz push, abre o PR com as capturas que o repositório pede e comenta o link na issue. Sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o workflow encerra. |
+| 5 | Code Review | opus | Roda o [`code-review-flow`](#o-code-review-flow) com o plano e a issue. |
+| 6 | PR Fixes | opus | Aplica os achados procedentes do relatório final, sob as regras de build da `tlc-spec-lean`. |
+| 7 | Docs Audit | opus | A `docs-generator`, no modo restrito aos commits, sincroniza a documentação com os commits da feature. Só mexe em documentação. |
+| 8 | Gate | sonnet | No HEAD final, confere a árvore limpa, os comandos de teste, build e lint pelo código de saída, as linhas do plano e o `review.md`. Com o gate vermelho, faz um reparo e roda de novo. |
+| 9 | Logbook | sonnet | Roda em qualquer saída do fluxo. Comenta no PR o resumo do run com o que depende do usuário, grava o relatório em `.claude/runs/` e registra o run com a skill `logbook`. Quando o run termina verde, move a issue para In Review. Quando não termina verde, converte o PR em draft. |
+
+A feature está pronta quando o gate fica verde no HEAD final. O que só a pessoa pode decidir vem no comentário de fechamento do PR. Se uma dessas decisões for grande, planeje de novo com a `/tlc-spec-lean-plan`.
+
+Quando uma etapa cai, o relatório traz o comando para retomar o run na mesma sessão com `resumeFromRunId`: as etapas concluídas voltam do cache e o run continua da que falhou.
+
+### O `code-review-flow`
+
+Também roda sozinho, sobre um PR existente: `Workflow({name: "code-review-flow", args: "<URL ou número do PR>"})`.
+
+```mermaid
+flowchart TD
+    A([PR]) --> B[Setup<br/>diff, CI, padrões, issue, plano]
+    B --> C{Menos de 200 linhas<br/>de produção alteradas?}
+    C -- sim --> D[2 revisores<br/>thermos, matt-code-review]
+    C -- não, ou tier full --> E["4 revisores<br/>+ /code-review, the-judge"]
+    D --> F[Consolidação]
+    E --> F
+    F --> G[Final Review<br/>verificadores julgam cada achado]
+    G --> H["Relatório em .claude/reviews/"]
+    H --> I[Review Eval<br/>eficácia de cada revisor]
+```
+
+| Etapa | O que faz |
+| --- | --- |
+| Setup | Resolve o PR uma vez: commits fixados, diff salvo, linhas de produção alteradas, estado da CI, `CODING_STANDARDS.md`, descrição e comentários do PR, a issue e o plano da feature. Todos os revisores recebem o mesmo material. |
+| Code Review | Revisores em paralelo, todos Opus. Com menos de 200 linhas de produção alteradas, o painel tem 2: `thermos` e `matt-code-review`. Nos demais, 4: mais o `/code-review` e a `the-judge`. `tier: "full"` força os 4. |
+| Final Review | Verificadores julgam cada achado contra o código do PR, e um redator grava o relatório final em markdown e em HTML em `.claude/reviews/`. |
+| Review Eval | Cruza os vereditos com os achados de cada revisor e grava a avaliação de eficácia das skills de revisão. |
+
+## 5. Retrospectiva
+
+```mermaid
+flowchart LR
+    A([Sessão difícil]) --> B["/retro"]
+    B --> C{O problema é mecânico?}
+    C -- sim --> D[Check determinístico<br/>linter, hook ou CI]
+    C -- não --> E[CODING_STANDARDS.md]
+    D --> F([make check])
+    E --> G([Lido pelo code review])
+```
+
+**`/retro`** (Matt Pocock) lê o registro de uma sessão de agente e propõe melhorias no ambiente do agente, da mais grave para a menos grave. Ela não corrige o código nem altera arquivos: cada proposta só é aplicada depois de escolhida.
+
+- **Entrada:** uma sessão. Sem indicação, é a sessão atual; também aceita uma sessão anterior, localizada nos logs de sessão da máquina. Ela não recebe um PR nem um período.
+- **Quando rodar:** ao fim de uma sessão que foi mais difícil do que deveria, em que o agente demorou a achar algo, cometeu um erro que uma ferramenta pegaria ou ficou sem uma informação. Uma sessão sem problemas tem pouco a ensinar, e rodar depois de toda sessão produz regras de que ninguém precisava. Ela não deve ser disparada automaticamente.
+- **Sessão longa:** se o contexto da sessão atual já está degradado, limpe a sessão e rode a `/retro` numa sessão nova, apontando para a anterior.
+
+Cada proposta cai em uma categoria, e a categoria define onde a correção entra:
+
+| O que aconteceu na sessão | Proposta |
+| --- | --- |
+| O agente demorou a achar um arquivo ou um fato | Um ponteiro de navegação num arquivo que ele já lê |
+| Um erro que uma ferramenta pegaria | Um check determinístico: regra de linter, tipo, teste, hook ou job de CI. Se o check já existia e não estava ligado, a proposta é ligá-lo |
+| O revisor deixou passar um erro que depende de julgamento | Uma regra no `CODING_STANDARDS.md`, que o agente revisor lê |
+| `AGENTS.md` ou `CLAUDE.md` grande | Mover as instruções para padrões de código ou checks |
+| Uma chamada de ferramenta cara para o que devolveu | Simplificar ou trocar a ferramenta |
+| Linhas de instrução que não mudam o comportamento | Apagar |
+| O agente não alcançou uma informação necessária | Ampliar o acesso, como gravar o log do servidor de desenvolvimento em arquivo |
+
+Dois limites: ela vê uma sessão só, então não revisa os checks propostos antes, e pode preencher categorias com conselho genérico. Aceite só a proposta que aponta um momento concreto da sessão.
+
+Referência: [The /retro Skill](https://www.aihero.dev/skills-retro).
+
+## 6. Revisões periódicas
+
+### Arquitetura, a cada 15 dias
+
+**`/improve-codebase-architecture`** (Matt Pocock) varre o repositório à procura de módulos rasos, com interface quase tão complexa quanto a implementação, e apresenta as oportunidades de aprofundá-los num relatório HTML. Ela dá mais peso às áreas que mudaram recentemente. A oportunidade escolhida é uma ideia que volta ao início do fluxo, pela `/grill-with-docs`. É manutenção, feita sem alvo definido de antemão. O vocabulário vem da skill `codebase-design`.
+
+### Skills de otimização de código
+
+Estas quatro skills não são etapas do fluxo. São uma lista de consulta para quando uma refatoração ou um sistema legado pede uma análise específica.
+
+| Skill | Uso |
+| --- | --- |
+| `coupling-analysis` | Analisa o acoplamento entre módulos por força, distância e volatilidade, segundo o livro "Balancing Coupling in Software Design". Ajuda a priorizar refatorações. |
+| `domain-analysis` | Identifica os domínios de um código, o acoplamento entre eles e sugere bounded contexts. Dá a visão geral antes de planejar refatorações. |
+| `codenavi` | Explora e mapeia um codebase desconhecido ou legado e documenta a estrutura. |
+| `legacy-migration-planner` | Planeja a decomposição de monolitos e migrações de sistemas legados. |
+
+## Inventário
+
+Onde está cada skill, workflow e plugin que o fluxo usa.
+
+### No Dev-OS
+
+| Item | Tipo | Onde |
+| --- | --- | --- |
+| `tlc-spec-lean` | skill de terceiros, copiada | `skills/engineering/build/tlc-spec-lean/` |
+| `tlc-spec-lean-plan` | skill | `skills/engineering/build/tlc-spec-lean-plan/` |
+| `tlc-plan-view` | skill | `skills/engineering/build/tlc-plan-view/` |
+| `setup-automated-checks` | skill | `skills/engineering/build/setup-automated-checks/` |
+| `grill-with-ui` | skill de terceiros, copiada | `skills/productivity/grill-with-ui/` |
+| `improve-tech-writing` | skill | `skills/productivity/improve-tech-writing/` |
+| `docs-generator` | skill | `skills/engineering/documentation/docs-generator/` |
+| `logbook` | skill | `skills/claude-code/logbook/` |
+| `matt-code-review` | skill de terceiros, copiada | `skills/engineering/code-review/matt-code-review/` |
+| `coupling-analysis` | skill de terceiros, copiada | `skills/engineering/architecture/coupling-analysis/` |
+| `tlc-spec-lean-workflow`, `code-review-flow` | workflows | `workflows/` |
+| `thermos` | plugin próprio | `plugins/thermos/`, em `external-plugins.yaml` |
+| `tlc-discover`, `tlc-tickets`, `tlc-prd`, `the-fool`, `the-judge`, `domain-analysis`, `codenavi`, `legacy-migration-planner` | skills externas | `external-skills.yaml`, entrada `tlc-skills` |
+| `setup-matt-pocock-skills`, `grill-with-docs`, `grilling`, `domain-modeling`, `retro`, `codebase-design`, `improve-codebase-architecture` | skills externas | `external-skills.yaml`, entrada `mattpocock-skills` |
+| `claude-md-management` (`claude-md-improver`) | plugin externo | `external-plugins.yaml` |
+| `claude-code-setup` | plugin externo | `external-plugins.yaml` |
+| Context7 | servidor MCP | `external-mcps.yaml` |
+| `bm-prd-creator` (PRD-Creator) | skill externa | `external-skills.yaml`, entrada `bm-skills` |
+| `linear` | plugin externo | `external-plugins.yaml` |
+
+`/init` e `/code-review` vêm com o Claude Code.
+
+O plugin `linear` não é citado pelo nome no fluxo. A `/tlc-spec-lean-plan` e o workflow descobrem o tracker pelas ferramentas MCP disponíveis, e é esse plugin que as fornece para o Linear.
+
+Todo item citado no fluxo está copiado no Dev-OS ou declarado em um catálogo.
+
+### Estado desta máquina em 2026-12-06
+
+- Das skills externas do catálogo, estas não estão em `~/.claude/skills/`: `tlc-discover`, `tlc-tickets`, `tlc-prd`, `improve-codebase-architecture`, `domain-analysis`, `codenavi`, `legacy-migration-planner` e `bm-prd-creator`. O `~/dev-os/scripts/install-external-skills.sh` as instala.
+- O Context7 chega como conector do claude.ai, então o `install-mcps.sh` o reconhece pela URL e não o adiciona de novo.
+
+## Sincronização com o Notion
+
+Este documento é a fonte. O [bloco "Versão 3.0 (10/2026)"](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778) da página AI SDLC é uma cópia para leitura: ao mudar o fluxo aqui, replique a mudança lá.
+
+Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills: o que a `/setup-matt-pocock-skills` grava e a ordem do setup, os passos da `/tlc-spec-lean-plan`, a revisão do plano, os detalhes do workflow e do `code-review-flow`, os nomes `/retro` e `CODING_STANDARDS.md`, a entrada da `/retro` e a remoção da `karpathy-guidelines`. Não há pendência de sincronização.
+
+## Versões conferidas
+
+| Item | Versão |
+| --- | --- |
+| `tlc-spec-lean` | 3.3.0 |
+| `tlc-spec-lean-plan` | 2.0.0 |
+| `tlc-plan-view` | 1.3.1 |
+| `grill-with-ui` | 1.4.0 |
+| `setup-automated-checks` | 1.1.0 |
+| `docs-generator` | 1.0.0 |
+| `logbook` | 1.2.0 |
+| `matt-code-review` | 1.1.0 |
+| `tlc-spec-lean-workflow` | 2.0.2 |
+| `code-review-flow` | 2.4.1 |
+| `tlc-discover` (upstream) | 0.10.0 |
+| `tlc-tickets` (upstream) | 1.1.1 |
+| `tlc-prd` (upstream) | 1.0.0 |
+
+As skills do Matt Pocock não têm versão; foram lidas da cópia instalada em `~/.claude/skills/` em 2026-12-06.
