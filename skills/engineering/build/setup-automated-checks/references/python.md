@@ -7,7 +7,7 @@ Run every command from the component directory (`api/` in a monorepo, the root o
 ## Install
 
 ```bash
-uv add --dev ruff mypy pytest pytest-cov
+uv add --dev ruff mypy pytest pytest-cov pytest-socket
 # add when the project uses them:
 uv add --dev pytest-asyncio          # async tests
 uv add --dev pytest-randomly         # fails tests that depend on order (lie detector)
@@ -82,7 +82,10 @@ addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true                    # an xfail that passes is a failure: the test was lying about the bug
 filterwarnings = ["error"]             # a warning is a future failure; silence specific ones explicitly below
 # filterwarnings = ["error", "ignore::DeprecationWarning:somelib.*"]
-markers = ["integration: needs the database"]
+markers = [
+  "integration: needs the database or another external service",
+  "quarantine(reason): known flaky test, kept out of the gate; the reason names the issue",
+]
 # asyncio_mode = "auto"                # with pytest-asyncio
 
 [tool.coverage.run]
@@ -116,11 +119,24 @@ Rules that bite in practice, and the convention that avoids a `noqa`:
 | format check | `uv run ruff format --check .` |
 | fix + format (mutates) | `uv run ruff check --fix . && uv run ruff format .` |
 | types | `uv run mypy .` |
-| tests + coverage | `uv run pytest --cov --cov-report=term-missing` |
+| tests + coverage (the gate) | `uv run pytest -m "not quarantine" --cov --cov-report=term-missing` |
+| unit tests, no network (fast loop) | `uv run pytest -m "not integration and not quarantine" --disable-socket --allow-unix-socket -q` |
+| quarantined tests (report only) | `uv run pytest -m quarantine \|\| [ $? -eq 5 ]` (exit 5 = none collected, an empty quarantine is the goal) |
 | lockfile in sync | `uv lock --check` |
+| build | `uv build`, only when the component is a published package (`[build-system]` in `pyproject.toml`); an app deployed as an image is built by CI (`ci-github-actions.md`) |
 | coverage for the CI summary | `uv run coverage report --format=markdown` |
 
 Tests that hit PostgreSQL run against a real, disposable database (compose service locally, a service container in CI), never a stubbed session. The connection string comes from an env var with a test default in `conftest.py`.
+
+## Unit, integration, quarantine
+
+Three groups, chosen by marker:
+
+- **Unit** (no marker): no network, no database, no external process. `pytest-socket` enforces it in the unit run: a test that opens a TCP socket fails with `SocketBlockedError`, the lie detector for a "unit" test that quietly talks to a service. `--allow-unix-socket` keeps asyncio's internal socketpair working. FastAPI's `TestClient` / httpx `ASGITransport` call the app in-process and stay unit.
+- **Integration**: `pytestmark = pytest.mark.integration` at the top of the module, or every module under `tests/integration/` through a `conftest.py` hook. Runs in the gate, against the disposable database.
+- **Quarantine**: `@pytest.mark.quarantine(reason="flaky: <issue>")` on a test seen failing without a code change. Out of the gate, run in CI as a non-blocking step so it stays visible; fixed or deleted, never left to rot (`CODING_STANDARDS.md` holds the rule).
+
+`make test-unit` is the agent's inner loop: seconds, no compose up. `make test` (in `make check`) runs unit plus integration.
 
 ## Docker-only projects
 

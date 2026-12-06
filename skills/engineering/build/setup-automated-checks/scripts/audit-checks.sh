@@ -69,7 +69,7 @@ row "package-lock.json" "$(yn "$(find_files 3 'package-lock.json' | tr '\n' ' ')
 row "bun.lock(b)" "$(yn "$(find_files 3 'bun.lock*' | tr '\n' ' ')")"
 row ".nvmrc / .node-version" "$(yn "$( (find_files 3 '.nvmrc'; find_files 3 '.node-version') | tr '\n' ' ')")"
 for pj in $TS_MANIFESTS; do
-  pm=$(grep -Eo '"packageManager" *: *"[^"]+"' "$pj" 2>/dev/null | head -1 | sed 's/.*: *"//; s/"$//')
+  pm=$( (grep -Eo '"packageManager" *: *"[^"]+"' "$pj" 2>/dev/null || true) | head -1 | sed 's/.*: *"//; s/"$//')
   [ -n "$pm" ] && row "packageManager ($pj)" "$pm"
 done
 echo
@@ -81,7 +81,7 @@ echo "| Tool | Found |"
 echo "|---|---|"
 # Python
 PYPROJ_ALL=$(find_files 3 'pyproject.toml')
-ruff=""; mypy=""; pyright=""; black=""; isort=""; flake8=""; pytest=""; cov=""; pytest_strict=""
+ruff=""; mypy=""; pyright=""; black=""; isort=""; flake8=""; pytest=""; cov=""; pytest_strict=""; pytest_groups=""
 for f in $PYPROJ_ALL; do
   has_key "$f" '^\[tool\.ruff' && ruff="$ruff $f"
   has_key "$f" '^\[tool\.mypy' && mypy="$mypy $f"
@@ -91,6 +91,7 @@ for f in $PYPROJ_ALL; do
   has_key "$f" '^\[tool\.pytest' && pytest="$pytest $f"
   has_key "$f" '^\[tool\.coverage' && cov="$cov $f"
   has_key "$f" 'strict-markers|xfail_strict|filterwarnings' && pytest_strict="$pytest_strict $f"
+  has_key "$f" 'pytest-socket|"(integration|quarantine)[:(]' && pytest_groups="$pytest_groups $f"
 done
 ruff="$ruff $(find_files 3 'ruff.toml' | tr '\n' ' ')$(find_files 3 '.ruff.toml' | tr '\n' ' ')"
 mypy="$mypy $(find_files 3 'mypy.ini' | tr '\n' ' ')"
@@ -104,6 +105,7 @@ row "pyright" "$(yn "$(echo "$pyright" | xargs)")"
 row "black / isort / flake8 (legacy)" "$(yn "$(echo "$black $isort $flake8" | xargs)")"
 row "pytest" "$(yn "$(echo "$pytest" | xargs)")"
 row "pytest lie detectors (strict-markers, xfail_strict, filterwarnings)" "$(yn "$(echo "$pytest_strict" | xargs)")"
+row "pytest test groups (integration/quarantine markers, pytest-socket)" "$(yn "$(echo "$pytest_groups" | xargs)")"
 row "coverage.py" "$(yn "$(echo "$cov" | xargs)")"
 row "import-linter / vulture / deptry" "$(yn "$( for f in $PYPROJ_ALL; do grep -Eo '^\[tool\.(importlinter|vulture|deptry)' "$f" | sed "s|^|$f:|"; done | tr '\n' ' ')")"
 # TypeScript
@@ -124,13 +126,16 @@ row "Prettier" "$(yn "$(echo "$prettier" | xargs)")"
 row "tsconfig" "$(yn "$(echo "$tsconfigs" | tr '\n' ' ' | xargs)")"
 row "tsconfig with strict: true" "$(yn "$(echo "$strict_ts" | xargs)")"
 row "Vitest" "$(yn "$(echo "$vitest" | xargs)")"
+vitest_groups=""
+for f in $vitest; do has_key "$f" 'projects *:|no-network' && vitest_groups="$vitest_groups $f"; done
+row "Vitest test groups (projects, no-network setup)" "$(yn "$(echo "$vitest_groups" | xargs)")"
 row "Jest" "$(yn "$(echo "$jest" | xargs)")"
 row "Playwright" "$(yn "$(echo "$playwright" | xargs)")"
 row "knip" "$(yn "$(echo "$knip" | xargs)")"
 row "dependency-cruiser" "$(yn "$(echo "$depcruise" | xargs)")"
 echo
 for pj in $TS_MANIFESTS; do
-  scripts=$(grep -Eo '"(lint|format|fmt|typecheck|type-check|check|test|test:[a-z]+|build|prepare)" *:' "$pj" 2>/dev/null | sed 's/" *:$//; s/"//' | tr '\n' ' ')
+  scripts=$( (grep -Eo '"(lint|format|fmt|typecheck|type-check|check|test|test:[a-z]+|build|prepare)" *:' "$pj" 2>/dev/null || true) | sed 's/" *:$//; s/"//' | tr '\n' ' ')
   [ -n "$scripts" ] && echo "- \`$pj\` scripts: $scripts"
 done
 echo
@@ -146,6 +151,12 @@ row "lefthook" "$(yn "$(find_files 3 'lefthook.y*ml' | tr '\n' ' ')")"
 ls_cfg=$( (find_files 3 '.lintstagedrc*'; find_files 3 'lint-staged.config.*') | tr '\n' ' ')
 for pj in $TS_MANIFESTS; do has_key "$pj" '"lint-staged"' && ls_cfg="$ls_cfg $pj"; done
 row "lint-staged config" "$(yn "$(echo "$ls_cfg" | xargs)")"
+gl=""
+has_key .pre-commit-config.yaml 'gitleaks' && gl="$gl .pre-commit-config.yaml"
+for h in .husky/pre-commit Makefile scripts/install-gitleaks.sh .github/workflows/*.y*ml; do has_key "$h" 'gitleaks' && gl="$gl $h"; done
+[ -f .gitleaksignore ] && gl="$gl .gitleaksignore"
+row "gitleaks (hook, Makefile, CI)" "$(yn "$(echo "$gl" | xargs)")"
+row ".env ignored by git" "$(if git check-ignore -q .env 2>/dev/null; then echo yes; else echo no; fi)"
 row "git core.hooksPath" "$(git config core.hooksPath 2>/dev/null || echo "unset")"
 row "hooks installed in .git/hooks" "$(for h in .git/hooks/*; do [ -f "$h" ] && case "$h" in *.sample) ;; *) printf '%s ' "${h##*/}";; esac; done)"
 echo
@@ -197,7 +208,7 @@ echo
 echo "## Tools available on this machine"
 echo
 out=""
-for t in uv python3 pnpm npm yarn bun node docker pre-commit gh actionlint shellcheck biome ruff mypy make; do
+for t in uv python3 pnpm npm yarn bun node docker pre-commit gh gitleaks actionlint shellcheck biome ruff mypy make; do
   if command -v "$t" >/dev/null 2>&1; then out="$out $t"; else out="$out ~~$t~~"; fi
 done
 echo "$out"

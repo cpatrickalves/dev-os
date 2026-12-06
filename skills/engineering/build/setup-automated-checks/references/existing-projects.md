@@ -39,6 +39,10 @@ Pick per tool, smallest blast radius first:
 | pytest `filterwarnings = error` | start with `["error", "ignore::DeprecationWarning:thirdparty.*"]`, one ignore per source, each with a comment naming the issue | remove ignores as libraries are upgraded |
 | Biome | `"overrides": [{ "includes": ["src/legacy/**"], "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } } }]` | shrink the override's `includes` |
 | tsc strict flags | enable `strict` in a `tsconfig.strict.json` that `include`s only migrated folders and runs as a second `typecheck:strict` script; or enable the flag and fix per file with `// @ts-expect-error TODO(strict)` | `git grep -c 'TODO(strict)'` must not grow |
+| pytest-socket in `make test-unit` | run it once; every test that fails with `SocketBlockedError` gets the `integration` marker (module-level `pytestmark`) instead of a fix now | the integration count is in the report; new tests start as unit |
+| Vitest `no-network.ts` in the unit project | same: rename each failing file to `*.integration.test.ts` | |
+| gitleaks on the history | rotate each secret found, then add its fingerprint to `.gitleaksignore` (see `hooks-and-makefile.md`) | `.gitleaksignore` only grows by a rotated secret |
+| Known flaky tests | the `quarantine` marker / `*.quarantine.test.ts`, one issue each | the quarantine only shrinks; `CODING_STANDARDS.md` sets the deadline |
 | Coverage | nothing: it is a report | |
 
 Write the baseline down in the config itself (a comment with the date and the count) and in the final report. A baseline nobody can see becomes permanent.

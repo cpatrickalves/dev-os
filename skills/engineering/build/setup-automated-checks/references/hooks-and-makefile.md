@@ -42,6 +42,12 @@ repos:
 
   - repo: local
     hooks:
+      # ---- secrets: the binary scripts/install-gitleaks.sh installed, same version as make secrets and CI ----
+      - id: gitleaks
+        name: gitleaks (staged diff)
+        entry: gitleaks git --pre-commit --redact --staged --verbose
+        language: system
+        pass_filenames: false
       # ---- Python (adapt the directory; drop --directory at the root) ----
       - id: ruff-check
         name: ruff check (fix)
@@ -94,7 +100,11 @@ pnpm exec husky init               # creates .husky/pre-commit and the "prepare"
 
 ```sh
 pnpm exec lint-staged
+command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks not found: run make setup"; exit 1; }
+gitleaks git --pre-commit --redact --staged --verbose
 ```
+
+`pnpm install` installs the Husky hooks but not gitleaks, so the guard turns a bare "command not found" into the fix. (Translate the message to the documentation language.)
 
 `.husky/pre-push`:
 
@@ -123,7 +133,11 @@ Follow the `/create-update-makefile` format (`.PHONY` first, `help` default targ
 # lint, typecheck e test não alteram arquivos; format ALTERA.
 # Fluxo: make format && make check && git commit
 
-check: lint typecheck test lint-infra ## Roda todas as checagens (o mesmo que a CI)
+check: lockfile lint typecheck test build lint-infra secrets ## Roda todas as checagens (o mesmo que a CI)
+
+lockfile: ## Confere que os lockfiles batem com os manifestos
+	cd api && uv lock --check
+	cd web && pnpm install --frozen-lockfile
 
 lint: ## Lint e formatação — não altera arquivos
 	cd api && uv run ruff check . && uv run ruff format --check .
@@ -137,21 +151,48 @@ typecheck: ## Verifica tipos (mypy strict, tsc)
 	cd api && uv run mypy .
 	cd web && pnpm typecheck
 
-test: ## Testes com cobertura
-	cd api && uv run pytest --cov --cov-report=term-missing
+test: ## Testes unitários e de integração, com cobertura (fora a quarentena)
+	cd api && uv run pytest -m "not quarantine" --cov --cov-report=term-missing
 	cd web && pnpm test
+
+test-unit: ## Só os testes unitários, sem rede: o ciclo rápido durante a implementação
+	cd api && uv run pytest -m "not integration and not quarantine" --disable-socket --allow-unix-socket -q
+	cd web && pnpm test:unit
+
+test-quarantine: ## Testes em quarentena (instáveis); só relatório, não bloqueia
+	cd api && uv run pytest -m quarantine || [ $$? -eq 5 ]
+	cd web && pnpm test:quarantine
+
+build: ## Build de produção, o mesmo artefato que o deploy usa
+	cd web && pnpm build
 
 lint-infra: ## actionlint nos workflows e shellcheck nos .sh
 	docker run --rm -v "$(CURDIR):/repo" -w /repo rhysd/actionlint:<exact version> -color
 	docker run --rm -v "$(CURDIR):/mnt" koalaman/shellcheck:<exact version> $$(git ls-files '*.sh')
 
+secrets: ## gitleaks em todo o histórico do git (segredos já commitados)
+	gitleaks git --redact --verbose .
+
 ##@ Setup
 setup: ## Instala dependências e os git hooks
-	cd api && uv sync
+	cd api && uv sync --locked
 	cd web && pnpm install --frozen-lockfile
+	./scripts/install-gitleaks.sh
 	uvx pre-commit install
 ```
 
-Keep only the lines for components that exist. Comment language follows the project's documentation language (the example is Portuguese because the reference format is). `lint-infra` runs the tools through their official Docker images with exact versions, so nothing needs a global install; when the project forbids Docker in hooks, install `actionlint` and `shellcheck` locally and call them directly.
+Keep only the lines for components that exist. `build` holds only components with a build step: a published Python package adds `cd api && uv build`; an app deployed as an image adds nothing here, because CI builds the image (`ci-github-actions.md`) and a Docker build is too slow for the pre-push gate. `setup` uses `--locked` / `--frozen-lockfile` so a fresh clone installs exactly the lockfile or fails, never a silently re-resolved set; whoever changes a dependency runs `uv lock` / `pnpm install` on purpose and commits the lockfile. Comment language follows the project's documentation language (the example is Portuguese because the reference format is). `lint-infra` runs the tools through their official Docker images with exact versions, so nothing needs a global install; when the project forbids Docker in hooks, install `actionlint` and `shellcheck` locally and call them directly.
 
 Resolve `<exact version>` with `gh api repos/rhysd/actionlint/releases/latest --jq .tag_name` and `gh api repos/koalaman/shellcheck/releases/latest --jq .tag_name`.
+
+### gitleaks: installed as a binary
+
+gitleaks runs as a native binary, never through Docker, at one pinned version everywhere: the hook, `make secrets` and CI. `scripts/install-gitleaks.sh` (copied from the skill's `assets/install-gitleaks.sh`) downloads that version from the GitHub release, verifies its SHA-256 against the release's checksums file, and installs it in `~/.local/bin` (no sudo); it does nothing when the version is already on `PATH`. `make setup` runs it, so every clone gets the binary with the hooks. To upgrade, change `VERSION` in the script, in its own commit.
+
+The hook scans only the staged diff (seconds); `make secrets` scans the whole history, which catches a secret committed with `--no-verify` or before the hook existed.
+
+### Secrets: what gitleaks catches and what it does not
+
+gitleaks matches known token formats (cloud keys, GitHub / Stripe / Slack tokens, private keys, JWTs) plus a generic high-entropy rule. A `.env` holding real API keys is blocked; one holding a short, low-entropy password (`DB_PASSWORD=app123`, a password inside `DATABASE_URL`) usually passes. Keep `.env` and `.env.*` in `.gitignore` with `!.env.example`, and say in the report that the hook is a net, not a guarantee.
+
+A secret it finds in history is already leaked: rotate it first, then add the finding's fingerprint (printed in the report) to `.gitleaksignore` so the scan goes green. Never ignore a fingerprint whose secret was not rotated.

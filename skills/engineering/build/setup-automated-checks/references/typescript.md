@@ -109,7 +109,10 @@ Type checking is its own script because Vite does not type check during `dev` or
 `vitest.config.ts` (merge into `vite.config.ts` with `defineConfig` from `vitest/config` when the project prefers one file):
 
 ```ts
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+const integration = "**/*.integration.test.{ts,tsx}";
+const quarantine = "**/*.quarantine.test.{ts,tsx}";
 
 export default defineConfig({
   test: {
@@ -123,9 +126,34 @@ export default defineConfig({
       exclude: ["src/**/*.d.ts", "src/api/generated/**"],
       // no thresholds: coverage is a report, not a gate
     },
+    // Inline projects inherit everything above (extends: true is the default).
+    projects: [
+      {
+        test: {
+          name: "unit",
+          exclude: [...configDefaults.exclude, integration, quarantine],
+          setupFiles: ["./src/test/no-network.ts"],
+        },
+      },
+      { test: { name: "integration", include: [integration] } },   // only when such tests exist
+      { test: { name: "quarantine", include: [quarantine] } },
+    ],
   },
 });
 ```
+
+`src/test/no-network.ts` makes the unit project fail on the first network call, the lie detector for a "unit" test that quietly hits an API:
+
+```ts
+const blocked = (): never => {
+  throw new Error("Network call in a unit test: mock it, or rename the file to *.integration.test.ts");
+};
+globalThis.fetch = blocked;
+```
+
+It covers `fetch`, which is what browser code and most clients use. A project that already uses MSW sets `server.listen({ onUnhandledRequest: "error" })` there instead, which also catches `node:http`.
+
+The three projects mirror the Python markers: **unit** (no suffix, no network), **integration** (`*.integration.test.ts`, in the gate), **quarantine** (`*.quarantine.test.ts`: a test seen failing without a code change, renamed in the PR that notices it, kept out of the gate and run in CI as a non-blocking step).
 
 Vitest already refuses `.only` when `CI` is set (`allowOnly` defaults to `!process.env.CI`); Biome catches it before the commit.
 
@@ -139,14 +167,17 @@ In a new project `pnpm test` is red until the first test exists. Scaffold one sm
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run --coverage",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "test": "vitest run --coverage --project '!quarantine'",
+    "test:unit": "vitest run --project unit",
+    "test:quarantine": "vitest run --project quarantine --passWithNoTests",
+    "build": "tsc -b && vite build",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "prepare": "husky"
   }
 }
 ```
 
-`prepare` only in TS-only repos that use Husky. The Makefile `check` target calls `pnpm check` (or the three scripts), so the Makefile stays the entry point even here.
+`prepare` only in TS-only repos that use Husky. Keep the `build` script the project already has (Vite templates ship the one above); a library builds with its bundler (`tsup`, `tsc -p tsconfig.build.json`). The build belongs in the gate because `tsc --noEmit` passes on code the bundler still rejects (a broken import path in a lazy route, an env var read at build time). The Makefile `check` target calls `pnpm check` (or the scripts), so the Makefile stays the entry point even here.
 
 ## Canonical commands
 
@@ -155,6 +186,9 @@ In a new project `pnpm test` is red until the first test exists. Scaffold one sm
 | lint + format check | `pnpm lint` |
 | fix + format (mutates) | `pnpm format` |
 | types | `pnpm typecheck` |
-| tests + coverage | `pnpm test` |
-| lockfile in sync (CI) | `pnpm install --frozen-lockfile` |
+| tests + coverage (the gate) | `pnpm test` |
+| unit tests, no network (fast loop) | `pnpm test:unit` |
+| quarantined tests (report only) | `pnpm test:quarantine` |
+| build | `pnpm build` |
+| lockfile in sync | `pnpm install --frozen-lockfile` |
 | coverage for the CI summary | read `coverage/coverage-summary.json` (see `ci-github-actions.md`) |

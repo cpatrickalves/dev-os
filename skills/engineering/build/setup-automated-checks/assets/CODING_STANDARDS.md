@@ -31,7 +31,9 @@ Three ways a test lies, each a defect to fix in review:
 
 Further rules:
 
+- A unit test touches no network, database, external process or wall clock, and runs in milliseconds. A test that needs any of them is an integration test and carries the marker (`integration` / `*.integration.test.ts`); `make test-unit` blocks sockets, so a mislabelled test fails there.
 - Integration tests run against a real, disposable database, never a mocked session. <!-- adapt: PostgreSQL `<nome>_test` from compose / the CI service -->
+- A test seen failing without a code change goes to quarantine (`quarantine` marker / `*.quarantine.test.ts`) in the PR that notices it, with an issue reference in the reason. Retrying it until it passes is not a fix. A quarantined test is fixed or deleted within two weeks; one quarantined twice is deleted and its behaviour covered by a deterministic test. <!-- adapt: the deadline -->
 - A test's name states the behaviour and the condition (`test_rejects_expired_token`), not the function it calls.
 - One behaviour per test; arrange, act, assert, in that order, visible.
 - Coverage is a report the team reads, not a target. A test added only to raise the number is removed.

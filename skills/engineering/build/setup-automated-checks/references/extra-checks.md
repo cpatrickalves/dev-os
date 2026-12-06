@@ -6,7 +6,6 @@ Checks cost CPU, so the default set is a floor. Each entry says what lie or defe
 
 | Check | Catches | Python | TypeScript | Runs |
 |---|---|---|---|---|
-| Secrets | credentials committed by accident | `gitleaks` pre-commit hook (`repo: https://github.com/gitleaks/gitleaks`, id `gitleaks`) | same hook | pre-commit + CI |
 | Dead code | unreachable modules, unused exports and dependencies left behind by refactors | `vulture app/ --min-confidence 80` (uv dev dep) and `deptry .` (unused / missing / transitive deps) | `knip` (`pnpm add -D knip`, `pnpm knip`) | CI, `make lint` |
 | Test order independence | tests that pass only in file order (shared state), a classic lie | `pytest-randomly` (no config needed) | Vitest `sequence: { shuffle: true }` | every test run |
 | Timeouts | a hung test that blocks CI for hours | `pytest-timeout`, `timeout = 60` in `[tool.pytest.ini_options]` | Vitest `testTimeout` (default 5s already) | every test run |

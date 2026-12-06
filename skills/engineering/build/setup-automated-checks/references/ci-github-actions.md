@@ -61,13 +61,16 @@ jobs:
       - uses: astral-sh/setup-uv@<pinned>
         with:
           enable-cache: true
-      - run: uv sync --locked
+      - run: uv sync --locked                   # fails when uv.lock is stale: the lockfile check
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run mypy .
-      - run: uv run pytest --cov --cov-report=term-missing
+      - run: uv run pytest -m "not quarantine" --cov --cov-report=term-missing
       - name: Coverage summary
         if: always()
         run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Quarantined tests (report only)
+        continue-on-error: true
+        run: uv run pytest -m quarantine || [ $? -eq 5 ]
 
   web:
     runs-on: ubuntu-latest
@@ -83,10 +86,14 @@ jobs:
           node-version-file: web/.node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile     # fails when pnpm-lock.yaml is stale
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+      - name: Quarantined tests (report only)
+        continue-on-error: true
+        run: pnpm test:quarantine
       - name: Coverage summary
         if: always()
         run: |
@@ -100,11 +107,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<pinned>
+        with:
+          fetch-depth: 0                              # gitleaks scans the whole history
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:<pinned> -color
       - run: shellcheck $(git ls-files '*.sh')      # shellcheck is preinstalled on ubuntu runners
+      - name: Install gitleaks (same pinned version as the hooks)
+        run: |
+          GITLEAKS_INSTALL_DIR="$RUNNER_TEMP/bin" ./scripts/install-gitleaks.sh
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: gitleaks git --redact --verbose .
 ```
 
-When the Makefile runs the tools natively, the `run:` lines collapse to `make lint`, `make typecheck`, `make test` (with `working-directory` removed): one definition of each command, and what passes locally passes in CI. When the Makefile wraps everything in Docker Compose, CI runs the native commands above and the Makefile's comments say so.
+When the Makefile runs the tools natively, the `run:` lines collapse to `make lint`, `make typecheck`, `make test`, `make build` (with `working-directory` removed): one definition of each command, and what passes locally passes in CI. When the Makefile wraps everything in Docker Compose, CI runs the native commands above and the Makefile's comments say so.
+
+A quarantine step with `continue-on-error: true` leaves the job green and shows the failure as an annotation, so the quarantine stays visible without blocking a PR.
+
+## Build the deploy artifact
+
+When a component deploys as a container image, its job ends by building that image, without pushing it, so a broken `Dockerfile` fails the PR instead of the deploy:
+
+```yaml
+      - run: docker build --pull -t ci-check:${{ github.sha }} .
+```
+
+(`working-directory` of the job applies; use `-f` when the Dockerfile lives elsewhere.) This stays in CI only: an image build is too slow for the pre-push gate.
 
 ## Coverage is reported, never a gate
 
@@ -113,6 +139,7 @@ The summary lands in the job's page for the reviewer to read. A percentage thres
 ## After the first green run
 
 - Branch protection on `main` requiring the `api`, `web` and `infra` checks. The checks only appear for selection after they have run once. Private repositories need a paid GitHub plan for branch protection and rulesets; without one, the rule lives in the team's discipline and the hooks matter more.
+- Turn on GitHub secret scanning with push protection (Settings → Code security). It runs on the server, so `--no-verify` cannot skip it; free on public repositories, a paid add-on on private ones. Say in the report whether it is on.
 - Validate every later edit of the workflow with `make lint-infra` (actionlint reads the `run:` blocks with shellcheck too).
 
 ## Other hosts
