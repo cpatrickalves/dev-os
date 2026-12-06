@@ -215,6 +215,12 @@ load_mods_catalog() {
         name,description,marketplace,scope
 }
 
+load_mcps_catalog() {
+    load_catalog "$1" mcps \
+        name,description,transport,url,scope \
+        name,description,transport,url,scope
+}
+
 # -----------------------------------------------------------------------------
 # Tool Configs (configs/)
 # -----------------------------------------------------------------------------

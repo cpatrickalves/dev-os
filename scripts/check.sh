@@ -38,6 +38,7 @@ check_catalogs() {
     load_plugins_catalog "$BASE_DIR/external-plugins.yaml" > /dev/null || fail "external-plugins.yaml is invalid"
     load_skills_catalog "$BASE_DIR/external-skills.yaml" > /dev/null || fail "external-skills.yaml is invalid"
     load_mods_catalog "$BASE_DIR/external-mods.yaml" > /dev/null || fail "external-mods.yaml is invalid"
+    load_mcps_catalog "$BASE_DIR/external-mcps.yaml" > /dev/null || fail "external-mcps.yaml is invalid"
 }
 
 # -----------------------------------------------------------------------------
