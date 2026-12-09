@@ -1,6 +1,6 @@
 export const meta = {
   name: 'code-review-flow',
-  version: '2.4.1',
+  version: '2.4.2',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "code-review-flow", args: "<PR url ou número>"})',
@@ -857,7 +857,7 @@ const written =
           `Se o git não ignora "${reviewDir}/" (git check-ignore -q ${reviewDir}/x falha), acrescente a linha "${reviewDir}/" ao arquivo indicado por git rev-parse --git-path info/exclude, que vale só neste clone. ` +
           (wantHtml ? htmlTask : '') +
           'Este workflow não altera o PR: nenhum commit, push ou comentário — apenas o relatório. ' +
-          'Retorne os paths e, em summary, quantos achados são procedentes, improcedentes e não verificáveis, e os itens de severidade alta.\n\n' +
+          'Retorne os paths.\n\n' +
           JSON.stringify({ findings: judgedRows, user_questions: userQuestions }, null, 1) +
           (wantHtml ? `\n\nREPORT_CSS:\n${REPORT_CSS}\nREPORT_MARKUP:\n${REPORT_MARKUP}` : ''),
         {
@@ -870,20 +870,35 @@ const written =
             properties: {
               markdown_path: { type: 'string', description: 'Path do relatório final em markdown em .claude/reviews/' },
               html_path: { type: 'string', description: 'Path da versão HTML do relatório, quando pedida' },
-              summary: { type: 'string', description: 'Resumo do julgamento dos achados (procedentes vs. descartados)' },
             },
-            required: ['markdown_path', 'summary'],
+            required: ['markdown_path'],
           },
         },
       )
     : null
+// As contagens do resumo saem dos vereditos, aqui em JS. Pedidas ao redator, vinham erradas
+// (PR 40 da setur, 2026-12-09: "6 improcedentes", corrigido para 5 no meio do texto).
+const judgedSummary = (rows) => {
+  const by = (pred) => rows.filter(pred)
+  const fix = by((r) => r.verdict === 'procedente' && !r.plan_decision)
+  const decide = by((r) => r.verdict === 'procedente' && r.plan_decision)
+  const rejected = by((r) => r.verdict === 'improcedente')
+  const open = by((r) => r.verdict === 'nao_verificavel' || r.verdict === 'sem_veredito')
+  const high = by((r) => r.verdict === 'procedente' && r.severity === 'alta')
+  const ids = (list) => (list.length ? ` (${list.map((r) => r.id).join(', ')})` : '')
+  return (
+    `${rows.length} achados: ${fix.length} a corrigir${ids(fix)}, ${decide.length} decisões do plano a rever${ids(decide)}, ` +
+    `${rejected.length} improcedentes${ids(rejected)}, ${open.length} não verificáveis${ids(open)}; ` +
+    `${high.length} procedentes de severidade alta${ids(high)}.`
+  )
+}
 // O mesmo formato que os chamadores liam do agente único da Final Review até a 1.3.0.
 // Sem verificador concluído, final_review é null, e os chamadores julgam o consolidado.
 const finalReview = verified.length || !findings.length
   ? {
       markdown_path: written?.markdown_path,
       html_path: written?.html_path,
-      summary: written?.summary,
+      summary: judgedSummary(judgedRows),
       judged_sha: judgedShas[0] ?? null,
       verdicts,
       user_questions: userQuestions,

@@ -491,6 +491,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `code-review-flow` 2.4.2: the counts in the Final Review summary came from
+  the report writer, who got them wrong and corrected itself mid-sentence. The
+  script now counts them from the verdicts.
+- `tlc-spec-lean-workflow` 2.0.3: the Logbook step reported "did not commit"
+  for a logbook that git ignores, which read as a pending item. Its summary
+  now says only what went into the entry.
 - `tlc-dev-flow` 2.3.0: the screens review went missing when PR Fixes also
   added a check, repeated on every extra Verifier round, and left out the
   rows that differ when round 2 ran in Re-verify. It is now one pending item,

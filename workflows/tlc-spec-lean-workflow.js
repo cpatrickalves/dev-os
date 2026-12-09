@@ -1,6 +1,6 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '2.0.2',
+  version: '2.0.3',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /tlc-spec-lean-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
@@ -356,7 +356,8 @@ const writeLogbook = async outcome => {
       'Você não tem a conversa: use o resumo do run abaixo, o git log do dia e, para o detalhe de cada fase, ' +
       `${outcome.report_path ? `o relatório do run em ${outcome.report_path}` : 'só o resumo (o relatório do run não foi gravado)'}. Plano: ${planPath}.\n\n` +
       `${JSON.stringify(outcome, null, 2)}\n\n` +
-      'Não commite o logbook.',
+      'Grave só o arquivo, sem git add nem commit. O summary diz o que entrou no registro, sem falar de git: ' +
+      'em muitos repositórios o .claude/ é ignorado, e "não commitei" vira uma pendência que não existe (setur, 2026-12-09).',
     {
       label: 'logbook',
       phase: 'Logbook',
@@ -366,7 +367,7 @@ const writeLogbook = async outcome => {
         type: 'object',
         properties: {
           path: { type: 'string', description: 'Path do logbook.md escrito, ou ""' },
-          summary: { type: 'string', description: 'Em uma frase: o que foi registrado, ou por que nada foi' },
+          summary: { type: 'string', description: 'Em uma frase: o que entrou no registro, ou por que nada entrou' },
         },
         required: ['path', 'summary'],
       },
