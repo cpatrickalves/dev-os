@@ -170,6 +170,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tlc-spec-lean-workflow` 2.1.1: shorter runs. The command list leaves out
+  a command another one already runs (a `check` that calls `lint` and `test`)
+  and takes the PR checks the `AGENTS.md` lists. `red_before` comes from the
+  CI result on the base commit, and the base only runs what the CI does not
+  cover. Build, Fix Pass and PR Fixes run only the test of what changed while
+  working, and the full list once at the end of the step. Every step that
+  runs the list uses the repository's own shortcut for a tree that already
+  passed, when the `AGENTS.md` documents one, and the gate report shows the
+  command as it ran. In the DEV-370 run (setur), 174 of 197 minutes went to
+  repeating the full suite.
 - `code-review-flow` 2.4.0 describes the feature plan as a `tlc-spec-lean`
   plan: the contract names `Must never` and `Answers`, and the
   `**Settled mid-build:**` line is read from the plan itself, where
