@@ -1,6 +1,6 @@
 export const meta = {
   name: 'tlc-spec-lean-workflow',
-  version: '2.1.0',
+  version: '2.1.1',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /tlc-spec-lean-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
@@ -168,15 +168,13 @@ const COMANDO_LONGO =
   'com a saída e o exit code gravados num arquivo fora do repositório que termina com a linha `EXIT=<código>`. ' +
   'Espere no mesmo turno: rode em primeiro plano `until grep -q \'^EXIT=\' <arquivo>; do sleep 10; done` com `timeout: 600000`, ' +
   'e repita até a linha `EXIT=` aparecer ou até completar 30 minutos. O passo seguinte e o resultado só vêm depois dessa linha. '
-// A lista inteira roda uma vez por etapa, no fim. No meio das correções, só o teste do que mudou:
-// no run da DEV-370 (setur, 2026-12-09), 174 dos 197 minutos foram de suíte inteira repetida.
+// A suíte inteira repetida no meio das correções domina o tempo do run: ela roda uma vez, no fim da etapa.
 const TESTE_FOCADO =
-  'Enquanto constrói ou corrige, rode só o teste do que mudou (o arquivo ou o teste, do jeito que o AGENTS.md ou os READMEs do repositório ensinam). ' +
-  'A lista inteira de comandos roda uma vez, depois do último commit da etapa. '
-// O atalho é do repositório (o setur tem o make check-pre-push); o workflow só manda usá-lo.
+  'Enquanto constrói ou corrige, rode só o teste do que mudou (o arquivo ou o teste, do jeito que o AGENTS.md ou os READMEs do repositório ensinam). '
+// O atalho é do repositório; o workflow só manda usá-lo. O comando rodado volta em commands e sai no relatório.
 const ATALHO_DA_ARVORE =
-  'Se o AGENTS.md ou o Makefile do repositório documenta um atalho que pula a checagem já aprovada na mesma árvore, ' +
-  'rode o atalho no lugar do comando que ele cobre e registre o comando como você o rodou, na mesma posição da lista. '
+  'Se o AGENTS.md do repositório documenta um atalho que pula a checagem já aprovada na mesma árvore, ' +
+  'rode o atalho no lugar do comando que ele cobre. '
 let cmds = []
 const rodarComandos = () =>
   cmds.length
@@ -629,12 +627,13 @@ const build = await run(
     '`**Review:** sent at <HEAD curto>`, sem commit só para ela: o revisor é despachado nesse HEAD pela etapa Review deste workflow. ' +
     'O review.md é escrito só por ele. ' +
     'Em commands, liste os comandos de teste, build ou type check e lint que os scripts, a CI ou o AGENTS.md do repositório nomeiam, ' +
-    'como você os rodou antes do último commit, cada um com o exit code final e red_before. ' +
+    'como você os rodou depois do último commit, cada um com o exit code final e red_before. ' +
     'Quando o AGENTS.md lista as checagens de um PR, a lista é essa. ' +
     'Um comando que outro da lista já roda fica de fora (um `check` que chama `lint` e `test` dispensa os dois): confira no Makefile ou no package.json. ' +
     `Para red_before, leia antes o resultado da CI no commit ${pre.head} (no GitHub, \`gh run list --commit <SHA completo>\`, com o SHA de \`git rev-parse\`): o comando que a CI rodou ali vale pelo job dela. ` +
     'Rode na base só o comando que a CI não cobre, ou quando ela não tem resultado para esse commit. ' +
     TESTE_FOCADO +
+    'A lista inteira roda uma vez, depois do último commit. ' +
     COMANDO_LONGO +
     'Em app_start, diga como subir o app para usar as telas da feature: o comando, as portas e os dados que ele precisa; "" quando a feature não tem tela. ' +
     'Antes de retornar, encerre o app e os servidores que você subiu: o revisor sobe os dele. ' +
@@ -1138,7 +1137,7 @@ const judgeGate = g => {
     head: g.head,
     problems,
     output_tail: g.output_tail,
-    commands: cmds.map((c, i) => ({ command: c.command, red_before: c.red_before, exit_code: g.commands?.[i]?.exit_code ?? 'não rodou' })),
+    commands: cmds.map((c, i) => ({ command: g.commands?.[i]?.command ?? c.command, red_before: c.red_before, exit_code: g.commands?.[i]?.exit_code ?? 'não rodou' })),
   }
 }
 

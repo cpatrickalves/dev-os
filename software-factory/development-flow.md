@@ -89,6 +89,8 @@ flowchart LR
    - `CODING_STANDARDS.md` com as regras que dependem de julgamento, e ponteiros no `AGENTS.md`.
 
    Com o argumento `audit`, ela só mostra a tabela do que falta. Em projeto existente, pergunta entre corrigir agora ou registrar uma linha de base que não pode crescer.
+
+   Depois, confira que o `AGENTS.md` lista as checagens que um PR precisa passar e, se o repositório tiver, o atalho que pula a checagem quando a mesma árvore já passou (por exemplo, um `make check-pre-push`). O `tlc-spec-lean-workflow` usa essa lista como os comandos do gate e roda o atalho no lugar do comando que ele cobre.
 5. **Plugin `claude-code-setup`**: peça `recommend automations for this project`. Ele lê o repositório e recomenda hooks, subagentes, skills, plugins e servidores MCP.
 
 ### Instruções permanentes do `AGENTS.md`
@@ -274,12 +276,12 @@ A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
 | --- | --- | --- | --- |
 | 1 | Build | opus | A `tlc-spec-lean` constrói o plano fatia por fatia, com um commit por fatia. Só faz commits locais. Se ela recusar o plano, o workflow para. |
 | 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
-| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e roda os comandos de teste, build e lint. As notas não são corrigidas. Não há segunda revisão. |
+| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. Não há segunda revisão. |
 | 4 | PR | sonnet | Faz push, abre o PR com as capturas que o repositório pede e comenta o link na issue. Sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o workflow encerra. |
 | 5 | Code Review | opus | Roda o [`code-review-flow`](#o-code-review-flow) com o plano e a issue. |
 | 6 | PR Fixes | opus | Aplica os achados procedentes do relatório final, sob as regras de build da `tlc-spec-lean`. |
 | 7 | Docs Audit | opus | A `docs-generator`, no modo restrito aos commits, sincroniza a documentação com os commits da feature. Só mexe em documentação. |
-| 8 | Gate | sonnet | No HEAD final, confere a árvore limpa, os comandos de teste, build e lint pelo código de saída, as linhas do plano e o `review.md`. Com o gate vermelho, faz um reparo e roda de novo. |
+| 8 | Gate | sonnet | No HEAD final, confere a árvore limpa, os comandos de teste, build e lint pelo código de saída (com o atalho do `AGENTS.md`, quando há um), as linhas do plano e o `review.md`. Com o gate vermelho, faz um reparo e roda de novo. |
 | 9 | Logbook | sonnet | Roda em qualquer saída do fluxo. Comenta no PR o resumo do run com o que depende do usuário, grava o relatório em `.claude/runs/` e registra o run com a skill `logbook`. Quando o run termina verde, move a issue para In Review. Quando não termina verde, converte o PR em draft. |
 
 A feature está pronta quando o gate fica verde no HEAD final. O que só a pessoa pode decidir vem no comentário de fechamento do PR. Se uma dessas decisões for grande, planeje de novo com a `/tlc-spec-lean-plan`.
@@ -418,7 +420,7 @@ Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills: o que
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
 | `matt-code-review` | 1.1.0 |
-| `tlc-spec-lean-workflow` | 2.0.2 |
+| `tlc-spec-lean-workflow` | 2.1.1 |
 | `code-review-flow` | 2.4.1 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
