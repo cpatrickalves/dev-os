@@ -45,7 +45,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 |-------|-------------|
 | `/create-update-makefile` | Create or update a self-documenting Makefile |
 | `/adlc-setup` **global** | Prepare a project for the ADLC flow, once per project and again when the skill changes: install the skills, workflows, plugins and MCP servers the flow needs, create `AGENTS.md`, record the issue tracker and domain docs, and set up or audit the deterministic checks (lint, types, tests, hooks, CI) and `CODING_STANDARDS.md` for Python and TypeScript projects |
-| `adlc-setup-agent-skills` **global** | Record a repo's issue tracker, triage labels and domain doc layout in `docs/agents/` and in the `## Agent skills` block of `AGENTS.md` (Matt Pocock's `setup-matt-pocock-skills`, renamed); `/adlc-setup` runs it |
+| `adlc-setup-agent-docs` **global** | Record a repo's issue tracker, triage labels and domain doc layout in `docs/agents/` and in the `## Agent skills` block of `AGENTS.md` (Matt Pocock's `setup-matt-pocock-skills`, renamed); `/adlc-setup` runs it |
 | `frontend-design` | Create distinctive, production-grade frontend interfaces |
 | `playwright-expert` | Write and debug Playwright E2E tests |
 | `python-async-postgres` | Set up async PostgreSQL with SQLAlchemy and test fixtures |
@@ -282,4 +282,7 @@ The skills cover the full stack I work with daily — from FastAPI backends and 
    skill hook, the installed plugins and mods of the catalogs, the `npx skills`
    packages and the skins. It updates only what differs from the clone and installs
    nothing new. `--files-only` updates only the copied files and skins, skipping plugins, mods and packages.
+   It matches by name, so it does not follow a rename: after the `adlc-*` rename, run
+   `~/dev-os/scripts/migrate-adlc-names.sh` once per machine (`--dry-run` to only see the
+   list). It removes the old skill and workflow names and installs the new one of each.
 7. Use `/create-simple-feature-prd` to write a feature PRD, `/pr-description` to write a PR description, or any other skill

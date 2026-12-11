@@ -48,6 +48,8 @@ Com o Dev-OS clonado em `~/dev-os`, instale a skill de setup e o registro de uso
 
 Depois de um `git pull`, `~/dev-os/scripts/update-all.sh` atualiza o que já está instalado.
 
+Numa máquina que ainda tem os nomes anteriores a `adlc-*`, rode uma vez `~/dev-os/scripts/migrate-adlc-names.sh` (`--dry-run` só lista). Ele remove as skills e os workflows com o nome antigo, em `~/.claude` e nos projetos, e instala o nome novo de cada um que removeu.
+
 ### 1.2 No repositório do projeto, com a `/adlc-setup`
 
 ```
@@ -59,7 +61,7 @@ Rode uma vez por projeto, e de novo quando a versão da skill for maior que a re
 ```mermaid
 flowchart TD
     A["1. Instala o que o fluxo usa<br/>skills, workflows, plugins, MCP"] --> B["2. AGENTS.md<br/>cria ou renomeia o CLAUDE.md"]
-    B --> C["3. adlc-setup-agent-skills<br/>tracker e documentos de domínio"]
+    B --> C["3. adlc-setup-agent-docs<br/>tracker e documentos de domínio"]
     C --> D["4 e 5. Audita os checks<br/>e combina o plano"]
     D --> E["6 a 9. Checks por linguagem,<br/>hooks, CI, CODING_STANDARDS.md"]
     E --> F["10. Verifica e grava<br/>docs/agents/adlc-setup.md"]
@@ -73,10 +75,10 @@ flowchart TD
    - Uma skill instalada agora só é carregada na próxima sessão. Quando precisa de uma delas na mesma execução, a `/adlc-setup` lê o `SKILL.md` direto de `~/.claude/skills/`.
 2. **Cria o `AGENTS.md`.**
    - Sem `AGENTS.md` nem `CLAUDE.md`: roda o `/init` e renomeia o `CLAUDE.md` gerado para `AGENTS.md`.
-   - Só com `CLAUDE.md`: pergunta se renomeia para `AGENTS.md`. A pergunta vem antes do passo 3 porque a `adlc-setup-agent-skills` edita o `CLAUDE.md` quando ele existe.
+   - Só com `CLAUDE.md`: pergunta se renomeia para `AGENTS.md`. A pergunta vem antes do passo 3 porque a `adlc-setup-agent-docs` edita o `CLAUDE.md` quando ele existe.
    - Com `AGENTS.md`: mantém.
    - Depois, mostra as [instruções permanentes](#instruções-permanentes-do-agentsmd) e pergunta quais entram; roda a `claude-md-improver` (plugin `claude-md-management`) sobre o arquivo; e move para `.claude/rules/*.md`, com `paths:` no frontmatter, as instruções que valem só para parte do código. Essas regras só entram no contexto quando o agente toca os arquivos do padrão.
-3. **Registra o tracker e os documentos de domínio**, com a `adlc-setup-agent-skills` (cópia da `setup-matt-pocock-skills`, do Matt Pocock). Ela pergunta onde ficam as issues e como é o layout dos documentos de domínio, e grava:
+3. **Registra o tracker e os documentos de domínio**, com a `adlc-setup-agent-docs` (cópia da `setup-matt-pocock-skills`, do Matt Pocock). Ela pergunta onde ficam as issues e como é o layout dos documentos de domínio, e grava:
    - `docs/agents/issue-tracker.md` e `docs/agents/domain.md`;
    - `docs/agents/triage-labels.md`, só quando a skill `triage` está instalada;
    - o bloco `## Agent skills` no `AGENTS.md`.
@@ -370,7 +372,7 @@ Onde está cada skill, workflow e plugin que o fluxo usa.
 | `adlc-plan` | skill | `skills/engineering/build/adlc-plan/` |
 | `tlc-plan-view` | skill | `skills/engineering/build/tlc-plan-view/` |
 | `adlc-setup` | skill | `skills/engineering/build/adlc-setup/` |
-| `adlc-setup-agent-skills` | skill de terceiros, copiada | `skills/engineering/build/adlc-setup-agent-skills/` |
+| `adlc-setup-agent-docs` | skill de terceiros, copiada | `skills/engineering/build/adlc-setup-agent-docs/` |
 | `adlc-retro` | skill de terceiros, copiada | `skills/engineering/code-review/adlc-retro/` |
 | `pr-description` | skill | `skills/engineering/code-review/pr-description/` |
 | `show-me` | skill de terceiros, copiada | `skills/learning/show-me/` |
@@ -419,16 +421,16 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `adlc-plan` | 3.0.0 |
 | `tlc-plan-view` | 1.3.1 |
 | `grill-with-ui` | 1.4.0 |
-| `adlc-setup` | 2.0.1 |
-| `adlc-setup-agent-skills` | 1.0.0 |
+| `adlc-setup` | 2.0.2 |
+| `adlc-setup-agent-docs` | 1.0.0 |
 | `adlc-retro` | 1.0.0 |
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
-| `matt-code-review` | 1.1.1 |
+| `matt-code-review` | 1.1.2 |
 | `adlc-implement` | 3.0.0 |
 | `adlc-code-review` | 3.0.0 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
 | `tlc-prd` (upstream) | 1.0.0 |
 
-As skills do Matt Pocock não têm versão no upstream. As instaladas por pacote foram lidas da cópia em `~/.claude/skills/` em 2026-12-06; as duas copiadas (`adlc-setup-agent-skills` e `adlc-retro`) vieram do upstream em 2026-12-11 e têm a versão da cópia do Dev-OS.
+As skills do Matt Pocock não têm versão no upstream. As instaladas por pacote foram lidas da cópia em `~/.claude/skills/` em 2026-12-06; as duas copiadas (`adlc-setup-agent-docs` e `adlc-retro`) vieram do upstream em 2026-12-11 e têm a versão da cópia do Dev-OS.

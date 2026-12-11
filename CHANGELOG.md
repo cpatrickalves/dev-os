@@ -16,16 +16,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for what is missing), creates `AGENTS.md` (from `/init`, or by renaming
   `CLAUDE.md`) with the standing instructions of
   `assets/agents-permanent-instructions.md`, and runs
-  `adlc-setup-agent-skills`. It ends by writing `docs/agents/adlc-setup.md`
+  `adlc-setup-agent-docs`. It ends by writing `docs/agents/adlc-setup.md`
   with its version and each step's result, which is how a later run knows
   the setup is behind the skill. New arguments: `install` and `agents`.
 
-- `adlc-setup-agent-skills` (`skills/engineering/build/`, global, 1.0.0) and
+- `adlc-setup-agent-docs` (`skills/engineering/build/`, global, 1.0.0) and
   `/adlc-retro` (`skills/engineering/code-review/`, global, 1.0.0):
   third-party copies of Matt Pocock's `setup-matt-pocock-skills` and `retro`,
   renamed. The first also lost `disable-model-invocation`, so `/adlc-setup`
   can invoke it. Both left the `mattpocock-skills` entry of
   `external-skills.yaml`.
+
+- `scripts/migrate-adlc-names.sh`: run once per machine after the pull.
+  It removes the old names from `~/.claude` and from the projects Claude
+  Code knows about (`setup-automated-checks`, `tlc-spec-lean-plan`, the
+  package skills `setup-matt-pocock-skills` and `retro`, and the two
+  workflows), then installs the new name of each one removed, globally.
+  `--dry-run` only lists them.
 
 - `--only a,b,c` in `import-skills.sh`, `import-workflows.sh`,
   `install-plugins.sh`, `install-external-skills.sh` and `install-mcps.sh`:
@@ -198,14 +205,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/tlc-spec-lean-plan` to `/adlc-plan` (3.0.0), the workflow
   `tlc-spec-lean-workflow` to `adlc-implement` (3.0.0) and the workflow
   `code-review-flow` to `adlc-code-review` (3.0.0). Nothing else changed in
-  the three renamed without new steps. On a machine that has the old names,
-  delete `~/.claude/skills/tlc-spec-lean-plan`, the project copies of
-  `setup-automated-checks`, `~/.claude/workflows/tlc-spec-lean-workflow.js`
-  and `code-review-flow.js`, then install the new ones:
-  `update-all.sh` only updates what is installed under the same name.
-  Entries below this one keep the names of their time.
+  the three renamed without new steps. `update-all.sh` only updates what is
+  installed under the same name, so a machine that has the old names runs
+  `scripts/migrate-adlc-names.sh` once (see Added). Entries below this one
+  keep the names of their time.
 
-- `matt-code-review` 1.1.1 names `/adlc-setup-agent-skills` as the skill
+- `matt-code-review` 1.1.2 names `/adlc-setup-agent-docs` as the skill
   that records the issue tracker (`local-changes.md`).
 
 - `tlc-spec-lean-workflow` 2.1.1: shorter runs. The command list leaves out

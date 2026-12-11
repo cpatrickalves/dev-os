@@ -12,7 +12,7 @@ DEV_OS="${DEV_OS:-$HOME/dev-os}"
 CLAUDE_HOME="${CLAUDE_HOME:-$HOME/.claude}"
 
 # Skills copied from Dev-OS (import-skills.sh).
-DEVOS_SKILLS=(adlc-setup adlc-setup-agent-skills adlc-plan adlc-retro tlc-spec-lean tlc-plan-view
+DEVOS_SKILLS=(adlc-setup adlc-setup-agent-docs adlc-plan adlc-retro tlc-spec-lean tlc-plan-view
   grill-with-ui docs-generator logbook matt-code-review pr-description show-me)
 # Skills installed from a package of external-skills.yaml: "<skill>:<catalog entry>".
 EXTERNAL_SKILLS=(grilling:mattpocock-skills domain-modeling:mattpocock-skills

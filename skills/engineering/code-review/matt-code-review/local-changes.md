@@ -12,10 +12,10 @@ rename to `matt-code-review` is recorded only in `metadata.local_changes`.
 2. For each entry, read **Drop when**. If it holds, take upstream's text and delete the entry.
 3. Update `metadata.local_changes` in `SKILL.md` to match the entries that remain.
 
-## 1. The setup skill it names is `/adlc-setup-agent-skills`
+## 1. The setup skill it names is `/adlc-setup-agent-docs`
 
 - **What**: the sentence that tells the user which skill records the issue tracker names
-  `/adlc-setup-agent-skills` instead of `/setup-matt-pocock-skills`.
+  `/adlc-setup-agent-docs` instead of `/setup-matt-pocock-skills`.
 - **Why**: Dev-OS copies the setup skill under that name and no longer installs upstream's, so
   the upstream name would send the user to a skill that is not on the machine.
 - **Where**: `SKILL.md`, the paragraph after the two axes.

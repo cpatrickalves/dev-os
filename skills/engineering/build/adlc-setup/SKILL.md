@@ -4,7 +4,7 @@ description: Prepare a project for the ADLC flow (adlc-plan, adlc-implement, adl
 argument-hint: "[optional: audit | install | agents | python | typescript | hooks | ci | standards]"
 disable-model-invocation: true
 metadata:
-  version: "2.0.1"
+  version: "2.0.2"
   reference: "Matt Pocock, 'Fixing the PR Bottleneck' (AI Engineer Paris 2025): https://ai.engineer/talks/LlgiOCmFG_w-youtube-40c0a903db79223717ca"
 ---
 
@@ -50,7 +50,7 @@ It lists the skills, workflows, plugins, MCP servers and CLIs the flow uses, eac
 Two things the detector cannot see:
 
 - **The tracker's tools.** When the project's issues live in Linear, the `linear` plugin must be installed (`~/dev-os/scripts/install-plugins.sh --only linear`); GitHub Issues needs only `gh`. For another tracker, check that its MCP server or CLI answers, and tell the user when it does not.
-- **This session's skill list.** A skill installed now is loaded by the next session. When Step 3 needs `adlc-setup-agent-skills` and it was just installed, read its `SKILL.md` from `~/.claude/skills/adlc-setup-agent-skills/` and follow it.
+- **This session's skill list.** A skill installed now is loaded by the next session. When Step 3 needs `adlc-setup-agent-docs` and it was just installed, read its `SKILL.md` from `~/.claude/skills/adlc-setup-agent-docs/` and follow it.
 
 Done when a second run of the detector prints `# nothing to install`, or each item still missing is named to the user with the reason.
 
@@ -72,7 +72,7 @@ Done when the root has an `AGENTS.md` (or the `CLAUDE.md` the user chose to keep
 
 ## Step 3: Issue tracker and domain docs
 
-Invoke the `adlc-setup-agent-skills` skill and follow it to the end. It asks where issues live and how the domain docs are laid out, writes `docs/agents/issue-tracker.md` and `docs/agents/domain.md`, and adds the `## Agent skills` block to the file from Step 2. `/adlc-plan` and the workflows find the tracker through that block. Skip this step when the block and both files exist and the user does not want to change tracker.
+Invoke the `adlc-setup-agent-docs` skill and follow it to the end. It asks where issues live and how the domain docs are laid out, writes `docs/agents/issue-tracker.md` and `docs/agents/domain.md`, and adds the `## Agent skills` block to the file from Step 2. `/adlc-plan` and the workflows find the tracker through that block. Skip this step when the block and both files exist and the user does not want to change tracker.
 
 Done when the `## Agent skills` block points at files that exist.
 
