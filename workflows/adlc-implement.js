@@ -1,15 +1,15 @@
 export const meta = {
-  name: 'tlc-spec-lean-workflow',
-  version: '2.1.1',
+  name: 'adlc-implement',
+  version: '3.0.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
-    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /tlc-spec-lean-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "tlc-spec-lean-workflow", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
+    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
     { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md: achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
     { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e roda os comandos de teste, build e lint do repositório', model: 'opus' },
     { title: 'PR', detail: 'faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o fluxo encerra', model: 'sonnet' },
-    { title: 'Code Review', detail: 'roda o code-review-flow sobre o PR, com o plano e a issue' },
+    { title: 'Code Review', detail: 'roda o adlc-code-review sobre o PR, com o plano e a issue' },
     { title: 'PR Fixes', detail: 'aplica os achados procedentes do relatório final sob as regras de build da tlc-spec-lean; se a etapa cair, uma leitura do repositório diz o que já entrou', model: 'opus' },
     { title: 'Docs Audit', detail: 'a skill docs-generator, no modo commit-scoped, sincroniza a documentação com os commits da feature', model: 'opus' },
     { title: 'Gate', detail: 'no HEAD final: árvore limpa, os comandos do repositório pelo exit code, as linhas do plano e o review.md; com o gate vermelho, um reparo e o gate roda de novo', model: 'sonnet' },
@@ -31,7 +31,7 @@ if (!/(^|\/)plan\.md$/.test(planPath)) {
 }
 const issueArg = String(input.issue ?? '').trim()
 const base = String(input.base ?? '').trim()
-// Vai para o code-review-flow como tier: "full" força os 4 revisores num diff pequeno.
+// Vai para o adlc-code-review como tier: "full" força os 4 revisores num diff pequeno.
 const reviewTier = input.review_tier ?? 'auto'
 // O script não roda git: sem base, o agente lê a branch alvo nas convenções do repositório.
 // A branch padrão do remoto nem sempre recebe os PRs (ex.: padrão prod, PRs para dev).
@@ -42,9 +42,9 @@ const baseRef = base
 const featureDir = planPath.includes('/') ? planPath.replace(/\/[^/]*$/, '') : '.'
 const feature = planPath.split('/').filter(Boolean).slice(-2, -1)[0] || 'run'
 // O pedido original, literal: a issue com os comentários e as issues ligadas. A tlc-spec-lean não
-// o grava em arquivo; quem grava é a /tlc-spec-lean-plan, como uma fonte do plano.
+// o grava em arquivo; quem grava é a /adlc-plan, como uma fonte do plano.
 const requestPath = `${featureDir}/captures/issue.md`
-const WORKFLOW = 'tlc-spec-lean-workflow'
+const WORKFLOW = 'adlc-implement'
 
 // agent() aguardado direto lança quando o agente trava em todas as tentativas, quando a saída não
 // valida no schema em cinco tentativas e quando o budget acaba; só parada manual e erro de API
@@ -530,7 +530,7 @@ const fail = (message, detail = {}) => {
 // Ela também lê o que o run exige antes de construir: as linhas **Approved** e **Break the plan:**
 // e o pedido original. A
 // skill cola o pedido no prompt do revisor a partir da conversa de planejamento, que este run não
-// tem: aqui ele vem de captures/issue.md, onde a /tlc-spec-lean-plan grava a issue, literal.
+// tem: aqui ele vem de captures/issue.md, onde a /adlc-plan grava a issue, literal.
 phase('Build')
 log(`Construindo o plano: ${planPath}`)
 
@@ -587,7 +587,7 @@ if (!pre.has_request) {
     'action',
     'Build',
     `Salvar o pedido original (a issue com os comentários, ou a mensagem que pediu a feature), literal, em ${requestPath} e rodar o workflow de novo: o revisor lê o pedido desse arquivo.`,
-    { recommendation: 'A /tlc-spec-lean-plan grava esse arquivo ao planejar uma issue. Um plano que veio de outra skill é planejado de novo na tlc-spec-lean.', local: true },
+    { recommendation: 'A /adlc-plan grava esse arquivo ao planejar uma issue. Um plano que veio de outra skill é planejado de novo na tlc-spec-lean.', local: true },
   )
   return await fail(`Falta ${requestPath}. Nada foi feito.`)
 }
@@ -930,22 +930,22 @@ if (!ready) {
 if (pr.draft) needUser('action', 'PR', `Tirar o PR ${pr.pr_url} do draft: a revisão e a fix pass fecharam, os comandos passam e o PR continua em draft.`)
 
 // ── Etapa 5: Code Review ────────────────────────────────────────────────────
-// O plano vai direto para o code-review-flow, sem a busca "auto": o path já é conhecido.
+// O plano vai direto para o adlc-code-review, sem a busca "auto": o path já é conhecido.
 // Sem a versão HTML do relatório: aqui quem lê o relatório final é a etapa PR Fixes, pelo markdown.
 phase('Code Review')
 
 let codeReview = null
 let reviewError = 'não devolveu resultado'
 try {
-  codeReview = await workflow('code-review-flow', { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, html: false, called_by: WORKFLOW })
+  codeReview = await workflow('adlc-code-review', { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, html: false, called_by: WORKFLOW })
 } catch (err) {
   reviewError = String(err?.message ?? err)
 }
 if (!codeReview) {
-  dropped.push('code-review-flow')
-  firstFailed = firstFailed || 'code-review-flow'
-  needUser('action', 'Code Review', `Rodar o workflow code-review-flow sobre ${pr.pr_url}: ele falhou (${reviewError}), e as etapas PR Fixes, Docs Audit e Gate não rodaram.`)
-  return await fail(`O code-review-flow falhou: ${reviewError}.`, { build, review, review_on_disk: reviewOnDisk, fix, pr })
+  dropped.push('adlc-code-review')
+  firstFailed = firstFailed || 'adlc-code-review'
+  needUser('action', 'Code Review', `Rodar o workflow adlc-code-review sobre ${pr.pr_url}: ele falhou (${reviewError}), e as etapas PR Fixes, Docs Audit e Gate não rodaram.`)
+  return await fail(`O adlc-code-review falhou: ${reviewError}.`, { build, review, review_on_disk: reviewOnDisk, fix, pr })
 }
 const finalReport = codeReview.final_review?.markdown_path
 const reviewQuestions = codeReview.user_questions ?? []
@@ -956,7 +956,7 @@ if (!finalReport) {
     'judgement',
     'Code Review',
     `Conferir os achados do code review de ${pr.pr_url}: a Final Review não concluiu, e a etapa PR Fixes julgou sozinha os achados do relatório consolidado.`,
-    { recommendation: 'Rodar o workflow code-review-flow de novo sobre o PR antes do merge.' },
+    { recommendation: 'Rodar o workflow adlc-code-review de novo sobre o PR antes do merge.' },
   )
 }
 

@@ -1,16 +1,16 @@
 ---
-name: tlc-spec-lean-plan
-description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts tlc-spec-lean-workflow, recording in the logbook where the work stands.
+name: adlc-plan
+description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts adlc-implement, recording in the logbook where the work stands.
 argument-hint: "<issue id or URL> [base branch]"
 disable-model-invocation: true
 metadata:
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
-# TLC Spec Lean: plan an issue
+# ADLC: plan an issue
 
 Plan the issue in `$ARGUMENTS` with the **tlc-spec-lean** skill, then hand over to the
-`tlc-spec-lean-workflow` workflow.
+`adlc-implement` workflow.
 
 ## 1. Start the issue and read it
 
@@ -76,7 +76,7 @@ workflow, with the command below under it. Then end the turn with the day's bloc
 the command, filled in, in a code block:
 
 ```
-Workflow({name: "tlc-spec-lean-workflow", args: {plan: "<absolute path to plan.md>", issue: "<issue id>", base: "<base branch>"}})
+Workflow({name: "adlc-implement", args: {plan: "<absolute path to plan.md>", issue: "<issue id>", base: "<base branch>"}})
 ```
 
 `base` is the branch PRs target here, which is not always the default branch: the one in

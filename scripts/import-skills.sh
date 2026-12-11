@@ -29,7 +29,7 @@ SKILLS_DEST="$PROJECT_DIR/.claude/skills"
 # Skills installed globally (user-level) instead of into the project.
 # These are copied to $GLOBAL_SKILLS_DEST so they are available in every project.
 GLOBAL_SKILLS_DEST="$HOME/.claude/skills"
-declare -a GLOBAL_SKILLS=("docs-generator" "planecli" "azure-devops-cli" "napkin-runbook" "unslop" "logbook" "end-session" "pr-description" "matt-code-review" "pr-review-to-subtasks" "post-merge-cleanup" "create-update-changelog" "create-update-readme" "create-update-user-manual" "show-me" "grill-with-ui" "tlc-plan-view" "tlc-spec-lean" "tlc-spec-lean-plan")
+declare -a GLOBAL_SKILLS=("docs-generator" "planecli" "azure-devops-cli" "napkin-runbook" "unslop" "logbook" "end-session" "pr-description" "matt-code-review" "pr-review-to-subtasks" "post-merge-cleanup" "create-update-changelog" "create-update-readme" "create-update-user-manual" "show-me" "grill-with-ui" "tlc-plan-view" "tlc-spec-lean" "adlc-plan" "adlc-setup" "adlc-setup-agent-skills" "adlc-retro")
 
 # Arrays for skill handling. SKILL_PATHS holds each skill's path relative to
 # $SKILLS_SOURCE (e.g. engineering/build/python-fastapi-projects); SKILL_DIRS its basename.
@@ -51,6 +51,7 @@ Import Claude skills from Dev-OS to the current project.
 
 Options:
     --all              Import all available skills (skip selection)
+    --only NAMES       Select only these names, comma-separated (no picker)
     --overwrite        Overwrite existing skills without prompting
     --verbose          Show detailed output
     -h, --help         Show this help message
@@ -74,6 +75,14 @@ parse_arguments() {
             --all)
                 IMPORT_ALL="true"
                 shift
+                ;;
+            --only)
+                if [[ $# -lt 2 || -z "$2" ]]; then
+                    print_error "--only needs a comma-separated list of names."
+                    exit 1
+                fi
+                PICKER_ONLY="$2"
+                shift 2
                 ;;
             --overwrite)
                 OVERWRITE="true"

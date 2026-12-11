@@ -115,6 +115,7 @@ A server whose URL is already connected, under any name, is skipped.
 
 Options:
     --all              Select every server (skip the interactive picker)
+    --only NAMES       Select only these names, comma-separated (no picker)
     --overwrite        Replace a server whose name exists with another URL
     --dry-run          Show what would be done and change nothing
     --verbose          Show command output (default: only on failure)
@@ -139,6 +140,14 @@ parse_arguments() {
             --all)
                 INSTALL_ALL="true"
                 shift
+                ;;
+            --only)
+                if [[ $# -lt 2 || -z "$2" ]]; then
+                    print_error "--only needs a comma-separated list of names."
+                    exit 1
+                fi
+                PICKER_ONLY="$2"
+                shift 2
                 ;;
             --overwrite)
                 OVERWRITE="true"

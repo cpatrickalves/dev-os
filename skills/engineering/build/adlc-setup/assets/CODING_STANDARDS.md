@@ -6,7 +6,7 @@ and delete any rule a check (ruff, mypy, Biome, tsc, pytest, Vitest) already enf
 
 # Coding standards
 
-This file is read by **review agents** (`code-review`, `retro`, any reviewer in the code-review flow) after implementation, not by the implementer. A review agent applies these rules; the implementer does not need to read them. `AGENTS.md` only points here. Implementation makes it work; review makes it good.
+This file is read by **review agents** (`adlc-code-review`, `adlc-retro`, any reviewer in the code review) after implementation, not by the implementer. A review agent applies these rules; the implementer does not need to read them. `AGENTS.md` only points here. Implementation makes it work; review makes it good.
 
 A rule lives here only when it needs judgement. Anything mechanical (a banned API, an import shape, formatting, a file location) is a check in `make check`, and rules the tooling enforces are not repeated here. When a review comment recurs, the retro decides whether it becomes a check or a line in this file: the same comment is never written twice.
 

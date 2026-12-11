@@ -3,35 +3,35 @@
 Como uma ideia vira um PR revisado, etapa por etapa, com a skill, o workflow ou o plugin que executa cada uma.
 
 - **Fonte:** este documento. O bloco do Notion de onde ele veio, ["Versão 3.0 (10/2026)" na página AI SDLC](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778), foi corrigido em 2026-12-06 para dizer o mesmo. Ver [Sincronização com o Notion](#sincronização-com-o-notion).
-- **Conferido em:** 2026-12-06, contra as versões da tabela [Versões conferidas](#versões-conferidas).
+- **Conferido em:** 2026-12-06, contra as versões da tabela; os nomes `adlc-*` e a seção 1 são de 2026-12-11. A seção 4 não foi conferida de novo contra o workflow depois da 2.0.2. Ver [Versões conferidas](#versões-conferidas).
 
 ## Visão geral
 
 ```mermaid
 flowchart TD
-    A[Setup da máquina e do repositório] --> B[Planejamento do projeto]
+    A[adlc-setup] --> B[Planejamento do projeto]
     B --> C[Issue no tracker]
     C --> D{A issue está bem definida?}
     D -- vaga --> E[grill-with-docs]
     D -- sem forma --> F[tlc-discover]
-    D -- sim --> G[tlc-spec-lean-plan]
+    D -- sim --> G[adlc-plan]
     E --> G
     F --> G
     G --> H{Plano aprovado?}
     H -- revisar --> I[the-fool, tlc-plan-view, grill]
     I --> G
-    H -- sim --> J[tlc-spec-lean-workflow]
+    H -- sim --> J[adlc-implement]
     J --> K[PR com resumo do run]
     K --> L[Pessoa resolve pendências e faz o merge]
-    L --> M[retro]
+    L --> M[adlc-retro]
 ```
 
 | Fase | Frequência | Quem conduz | Entrega |
 | --- | --- | --- | --- |
-| [1. Setup](#1-setup) | Uma vez por máquina e uma vez por repositório | Pessoa | Skills instaladas, checks automáticos, `AGENTS.md` |
+| [1. Setup](#1-setup) | Uma vez por repositório, e de novo quando a `/adlc-setup` muda | Pessoa com o agente | Skills e workflows instalados, `AGENTS.md`, tracker registrado, checks automáticos |
 | [2. Planejamento do projeto](#2-planejamento-do-projeto) | Uma vez por projeto ou por design doc | Pessoa com o agente | Design doc e tickets no tracker |
 | [3. Planejamento da tarefa](#3-planejamento-da-tarefa) | Uma vez por issue | Pessoa com o agente | `plan.md` aprovado |
-| [4. Execução](#4-execução-com-o-tlc-spec-lean-workflow) | Uma vez por plano | Workflow, sem perguntas | PR revisado, gate verde, issue em In Review |
+| [4. Execução](#4-execução-com-o-adlc-implement) | Uma vez por plano | Workflow, sem perguntas | PR revisado, gate verde, issue em In Review |
 | [5. Retrospectiva](#5-retrospectiva) | Ao fim de uma sessão difícil | Pessoa | Novos checks e padrões de código |
 | [6. Revisões periódicas](#6-revisões-periódicas) | A cada 15 dias | Pessoa | Ideias de refatoração que voltam ao início do fluxo |
 
@@ -39,48 +39,51 @@ flowchart TD
 
 ### 1.1 Na máquina
 
-Com o Dev-OS clonado em `~/dev-os`:
+Com o Dev-OS clonado em `~/dev-os`, instale a skill de setup e o registro de uso de skills. São os dois únicos passos feitos à mão; o resto a `/adlc-setup` instala.
 
 ```bash
-~/dev-os/scripts/install-external-skills.sh   # pacotes de external-skills.yaml (Matt Pocock, Tech Leads Club)
-~/dev-os/scripts/install-plugins.sh           # plugins de external-plugins.yaml
-~/dev-os/scripts/install-mcps.sh              # servidores MCP de external-mcps.yaml (Context7)
-~/dev-os/scripts/import-workflows.sh          # tlc-spec-lean-workflow, code-review-flow
-~/dev-os/scripts/setup-skill-hook.sh          # registro de uso de skills
+~/dev-os/scripts/import-skills.sh --only adlc-setup   # vai para ~/.claude/skills, vale para todo projeto
+~/dev-os/scripts/setup-skill-hook.sh                  # registro de uso de skills
 ```
 
 Depois de um `git pull`, `~/dev-os/scripts/update-all.sh` atualiza o que já está instalado.
 
-As skills do Matt Pocock seguem o guia [AI Skills for Real Engineers](https://www.aihero.dev/skills).
+### 1.2 No repositório do projeto, com a `/adlc-setup`
 
-### 1.2 No repositório do projeto
-
-Execute nesta ordem. A ordem importa porque a `/setup-matt-pocock-skills` edita o `CLAUDE.md` quando ele existe e só edita o `AGENTS.md` quando não há `CLAUDE.md`. Se ela rodar antes do rename, o bloco `## Agent skills` é gravado no arquivo que será renomeado, ou os dois arquivos passam a coexistir.
-
-```mermaid
-flowchart LR
-    A["import-skills.sh<br/>import-agents.sh"] --> B["/init<br/>CLAUDE.md → AGENTS.md"]
-    B --> C[claude-md-improver<br/>instruções permanentes]
-    C --> D["/setup-matt-pocock-skills"]
-    D --> E["/setup-automated-checks"]
-    E --> F[claude-code-setup<br/>recomendações]
-    D -.grava.-> D1["docs/agents/*.md<br/>bloco Agent skills"]
-    E -.grava.-> E1["make check, hooks, CI<br/>CODING_STANDARDS.md"]
+```
+/adlc-setup [audit | install | agents | python | typescript | hooks | ci | standards]
 ```
 
-1. **Importe as skills do Dev-OS**: `~/dev-os/scripts/import-skills.sh` e `~/dev-os/scripts/import-agents.sh`.
-2. **Crie o `AGENTS.md`**:
-   - Execute `/init` e renomeie o `CLAUDE.md` gerado para `AGENTS.md`.
-   - Peça: `Use the claude-md-improver skill to improve my CLAUDE.md file` (plugin `claude-md-management`). Repita de tempos em tempos.
-   - Acrescente as [instruções permanentes](#instruções-permanentes-do-agentsmd) e faça os ajustes manuais.
-   - Instruções que valem só para parte do código vão para `.claude/rules/*.md` com `paths:` no frontmatter, não para o `AGENTS.md`. Elas só entram no contexto quando o agente toca os arquivos do padrão.
-3. **`/setup-matt-pocock-skills`**, uma vez. Ela pergunta onde ficam as issues e como é o layout dos documentos de domínio, e grava:
+Rode uma vez por projeto, e de novo quando a versão da skill for maior que a registrada em `docs/agents/adlc-setup.md`. Cada passo confere o que já existe antes de gravar, então a segunda execução só faz o que faltou ou o que a versão nova acrescentou. Sem argumento, ela roda os dez passos; um argumento restringe a execução a uma parte.
+
+```mermaid
+flowchart TD
+    A["1. Instala o que o fluxo usa<br/>skills, workflows, plugins, MCP"] --> B["2. AGENTS.md<br/>cria ou renomeia o CLAUDE.md"]
+    B --> C["3. adlc-setup-agent-skills<br/>tracker e documentos de domínio"]
+    C --> D["4 e 5. Audita os checks<br/>e combina o plano"]
+    D --> E["6 a 9. Checks por linguagem,<br/>hooks, CI, CODING_STANDARDS.md"]
+    E --> F["10. Verifica e grava<br/>docs/agents/adlc-setup.md"]
+    C -.grava.-> C1["docs/agents/*.md<br/>bloco Agent skills"]
+    E -.grava.-> E1["make check, hooks, CI"]
+```
+
+1. **Instala o que o fluxo usa.** O script `check-flow.sh` da skill lista as skills, os workflows, os plugins, os servidores MCP e as CLIs que o fluxo usa, cada um como presente, desatualizado ou ausente, e imprime os comandos do Dev-OS que instalam o resto. A skill executa esses comandos. Eles usam a opção `--only` dos scripts de instalação, que seleciona pelo nome, sem o seletor interativo.
+   - CLI ausente (`git`, `gh`, `node`, `npx`, `python3`, `make`, `claude`) não é instalada: a skill avisa qual falta e o que deixa de funcionar.
+   - O plugin `linear` só entra quando as issues do projeto ficam no Linear.
+   - Uma skill instalada agora só é carregada na próxima sessão. Quando precisa de uma delas na mesma execução, a `/adlc-setup` lê o `SKILL.md` direto de `~/.claude/skills/`.
+2. **Cria o `AGENTS.md`.**
+   - Sem `AGENTS.md` nem `CLAUDE.md`: roda o `/init` e renomeia o `CLAUDE.md` gerado para `AGENTS.md`.
+   - Só com `CLAUDE.md`: pergunta se renomeia para `AGENTS.md`. A pergunta vem antes do passo 3 porque a `adlc-setup-agent-skills` edita o `CLAUDE.md` quando ele existe.
+   - Com `AGENTS.md`: mantém.
+   - Depois, mostra as [instruções permanentes](#instruções-permanentes-do-agentsmd) e pergunta quais entram; roda a `claude-md-improver` (plugin `claude-md-management`) sobre o arquivo; e move para `.claude/rules/*.md`, com `paths:` no frontmatter, as instruções que valem só para parte do código. Essas regras só entram no contexto quando o agente toca os arquivos do padrão.
+3. **Registra o tracker e os documentos de domínio**, com a `adlc-setup-agent-skills` (cópia da `setup-matt-pocock-skills`, do Matt Pocock). Ela pergunta onde ficam as issues e como é o layout dos documentos de domínio, e grava:
    - `docs/agents/issue-tracker.md` e `docs/agents/domain.md`;
    - `docs/agents/triage-labels.md`, só quando a skill `triage` está instalada;
    - o bloco `## Agent skills` no `AGENTS.md`.
 
-   Ela não cria o `GLOSSARY.md`. O glossário nasce quando a `domain-modeling` resolve o primeiro termo, o que acontece dentro da `grill-with-docs` e da `grill-with-ui`. Ter um vocabulário compartilhado com o agente é o motivo desta etapa: os dois lados passam a usar os mesmos termos.
-4. **`/setup-automated-checks`**. Instala os checks determinísticos e escreve os arquivos que o code review lê:
+   Ela não cria o `GLOSSARY.md`. O glossário nasce quando a `domain-modeling` resolve o primeiro termo, o que acontece dentro da `grill-with-docs` e da `grill-with-ui`. Ter um vocabulário compartilhado com o agente é o motivo deste passo: os dois lados passam a usar os mesmos termos.
+4. **Audita os checks** (passo 4) **e combina o plano** (passo 5). Com o argumento `audit`, ela mostra o que falta, do passo 1 e deste, e para.
+5. **Instala os checks determinísticos** (passos 6 a 9) e escreve os arquivos que o code review lê:
    - lint e formatação (ruff ou Biome), tipos (mypy `strict` ou `tsc`), testes com cobertura (pytest ou Vitest);
    - testes separados em unitários sem rede, integração e quarentena;
    - gitleaks para segredos, conferência do lockfile e build;
@@ -88,10 +91,12 @@ flowchart LR
    - `make check` como ponto único de entrada, e o CI no GitHub Actions rodando os mesmos alvos;
    - `CODING_STANDARDS.md` com as regras que dependem de julgamento, e ponteiros no `AGENTS.md`.
 
-   Com o argumento `audit`, ela só mostra a tabela do que falta. Em projeto existente, pergunta entre corrigir agora ou registrar uma linha de base que não pode crescer.
+   Em projeto existente, pergunta entre corrigir agora ou registrar uma linha de base que não pode crescer.
 
-   Depois, confira que o `AGENTS.md` lista as checagens que um PR precisa passar e, se o repositório tiver, o atalho que pula a checagem quando a mesma árvore já passou (por exemplo, um `make check-pre-push`). O `tlc-spec-lean-workflow` usa essa lista como os comandos do gate e roda o atalho no lugar do comando que ele cobre.
-5. **Plugin `claude-code-setup`**: peça `recommend automations for this project`. Ele lê o repositório e recomenda hooks, subagentes, skills, plugins e servidores MCP.
+   Os ponteiros do `AGENTS.md` listam as checagens que um PR precisa passar e, se o repositório tiver, o atalho que pula a checagem quando a mesma árvore já passou (por exemplo, um `make check-pre-push`). O `adlc-implement` usa essa lista como os comandos do gate e roda o atalho no lugar do comando que ele cobre.
+6. **Verifica e registra** (passo 10). Roda o `make check` e os hooks, e grava `docs/agents/adlc-setup.md` com a versão da skill, a data e o resultado de cada passo. É esse arquivo que diz, numa execução futura ou em outro clone, se o setup está atrás da skill.
+
+Fora da skill, o plugin `claude-code-setup` continua opcional: peça `recommend automations for this project`. Ele lê o repositório e recomenda hooks, subagentes, skills, plugins e servidores MCP.
 
 ### Instruções permanentes do `AGENTS.md`
 
@@ -125,7 +130,7 @@ Você é um executor tático sob supervisão de um responsável humano. Não tom
 
 A versão em inglês, que continua no Notion, tem quatro blocos que a versão em PT-BR não tem: ler `docs/06-design/DESIGN.md` antes de mexer em frontend; todo plano ser autocontido e começar pelo propósito; o formato do título do PR com `pnpm lint` e `pnpm test` antes do commit; e as regras de comentários.
 
-Essas instruções dependem de três itens do Dev-OS: a skill `improve-tech-writing`, a skill `docs-generator` e o servidor MCP Context7, declarado em `external-mcps.yaml`.
+O texto fica em `assets/agents-permanent-instructions.md`, dentro da `adlc-setup`; ao mudá-lo, mude os dois lugares. Essas instruções dependem de três itens do Dev-OS: a skill `improve-tech-writing`, a skill `docs-generator` e o servidor MCP Context7, declarado em `external-mcps.yaml`.
 
 ## 2. Planejamento do projeto
 
@@ -163,7 +168,7 @@ Escolha um caminho:
 | --- | --- |
 | Já decidida, mas vaga | `/grill-with-docs` |
 | Sem forma | `tlc-discover` |
-| Menos de três arquivos e nenhuma decisão difícil de reverter | Direto para o [3.2](#32-gerar-o-plano-com-a-tlc-spec-lean-plan) |
+| Menos de três arquivos e nenhuma decisão difícil de reverter | Direto para o [3.2](#32-gerar-o-plano-com-a-adlc-plan) |
 
 **`/grill-with-docs`** chama duas skills. A `grilling` entrevista em rodadas até não sobrar decisão pendente. A `domain-modeling` grava os termos no `GLOSSARY.md` e as decisões difíceis de reverter em `docs/adr/`. Ela não gera plano nem spec.
 
@@ -172,10 +177,10 @@ Escolha um caminho:
 - Ela gera `.design/<name>.md`, que é entrada da `tlc-spec-lean`. Passe o path desse arquivo na chamada do planejamento e, na revisão, confira se ele aparece em `## Sources` do `plan.md`.
 - Ela não grava o `GLOSSARY.md`. Se o projeto usa glossário, rode a `domain-modeling` depois.
 
-### 3.2 Gerar o plano com a `/tlc-spec-lean-plan`
+### 3.2 Gerar o plano com a `/adlc-plan`
 
 ```
-/tlc-spec-lean-plan <ISSUE-ID> [branch base]
+/adlc-plan <ISSUE-ID> [branch base]
 ```
 
 A skill executa quatro passos:
@@ -203,7 +208,7 @@ flowchart TD
     P --> J
     L -- Approve and hand over --> Q[Linha Approved]
     Q --> R[logbook: plano aprovado]
-    R --> S([Comando do tlc-spec-lean-workflow])
+    R --> S([Comando do adlc-implement])
 ```
 
 1. **Move a issue para In Progress e lê a issue.** O tracker é descoberto pelo formato do ID e pelos sinais do projeto. Depois ela lê a descrição, todos os comentários, os anexos e cada issue ligada, um nível de profundidade.
@@ -231,10 +236,10 @@ A revisão acontece enquanto a pergunta do passo 3 está aberta:
 - **`the-fool`** quando houver desconfiança das escolhas do plano. Ela só contesta; não propõe solução.
 - **Grill** (opção 1 ou 2 da pergunta) quando o plano tiver linhas em `## Landing`, ou seja, decisões difíceis de reverter.
 
-## 4. Execução com o `tlc-spec-lean-workflow`
+## 4. Execução com o `adlc-implement`
 
 ```javascript
-Workflow({name: "tlc-spec-lean-workflow", args: {plan: "<path absoluto do plan.md>", issue: "DEV-XXX", base: "main"}})
+Workflow({name: "adlc-implement", args: {plan: "<path absoluto do plan.md>", issue: "DEV-XXX", base: "main"}})
 ```
 
 - `args` aceita `{plan, issue?, base?, review_tier?}`.
@@ -256,7 +261,7 @@ flowchart TD
     E --> F[4. PR]
     F --> G{Revisão e fix pass fechados<br/>e comandos verdes?}
     G -- não --> X2[PR em draft]
-    G -- sim --> H[5. Code Review<br/>code-review-flow]
+    G -- sim --> H[5. Code Review<br/>adlc-code-review]
     H --> I[6. PR Fixes]
     I --> J[7. Docs Audit<br/>docs-generator]
     J --> K{8. Gate verde?}
@@ -278,19 +283,19 @@ A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
 | 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
 | 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. Não há segunda revisão. |
 | 4 | PR | sonnet | Faz push, abre o PR com as capturas que o repositório pede e comenta o link na issue. Sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o workflow encerra. |
-| 5 | Code Review | opus | Roda o [`code-review-flow`](#o-code-review-flow) com o plano e a issue. |
+| 5 | Code Review | opus | Roda o [`adlc-code-review`](#o-adlc-code-review) com o plano e a issue. |
 | 6 | PR Fixes | opus | Aplica os achados procedentes do relatório final, sob as regras de build da `tlc-spec-lean`. |
 | 7 | Docs Audit | opus | A `docs-generator`, no modo restrito aos commits, sincroniza a documentação com os commits da feature. Só mexe em documentação. |
 | 8 | Gate | sonnet | No HEAD final, confere a árvore limpa, os comandos de teste, build e lint pelo código de saída (com o atalho do `AGENTS.md`, quando há um), as linhas do plano e o `review.md`. Com o gate vermelho, faz um reparo e roda de novo. |
 | 9 | Logbook | sonnet | Roda em qualquer saída do fluxo. Comenta no PR o resumo do run com o que depende do usuário, grava o relatório em `.claude/runs/` e registra o run com a skill `logbook`. Quando o run termina verde, move a issue para In Review. Quando não termina verde, converte o PR em draft. |
 
-A feature está pronta quando o gate fica verde no HEAD final. O que só a pessoa pode decidir vem no comentário de fechamento do PR. Se uma dessas decisões for grande, planeje de novo com a `/tlc-spec-lean-plan`.
+A feature está pronta quando o gate fica verde no HEAD final. O que só a pessoa pode decidir vem no comentário de fechamento do PR. Se uma dessas decisões for grande, planeje de novo com a `/adlc-plan`.
 
 Quando uma etapa cai, o relatório traz o comando para retomar o run na mesma sessão com `resumeFromRunId`: as etapas concluídas voltam do cache e o run continua da que falhou.
 
-### O `code-review-flow`
+### O `adlc-code-review`
 
-Também roda sozinho, sobre um PR existente: `Workflow({name: "code-review-flow", args: "<URL ou número do PR>"})`.
+Também roda sozinho, sobre um PR existente: `Workflow({name: "adlc-code-review", args: "<URL ou número do PR>"})`.
 
 ```mermaid
 flowchart TD
@@ -316,7 +321,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A([Sessão difícil]) --> B["/retro"]
+    A([Sessão difícil]) --> B["/adlc-retro"]
     B --> C{O problema é mecânico?}
     C -- sim --> D[Check determinístico<br/>linter, hook ou CI]
     C -- não --> E[CODING_STANDARDS.md]
@@ -324,11 +329,11 @@ flowchart LR
     E --> G([Lido pelo code review])
 ```
 
-**`/retro`** (Matt Pocock) lê o registro de uma sessão de agente e propõe melhorias no ambiente do agente, da mais grave para a menos grave. Ela não corrige o código nem altera arquivos: cada proposta só é aplicada depois de escolhida.
+**`/adlc-retro`** (cópia da `retro`, do Matt Pocock) lê o registro de uma sessão de agente e propõe melhorias no ambiente do agente, da mais grave para a menos grave. Ela não corrige o código nem altera arquivos: cada proposta só é aplicada depois de escolhida.
 
 - **Entrada:** uma sessão. Sem indicação, é a sessão atual; também aceita uma sessão anterior, localizada nos logs de sessão da máquina. Ela não recebe um PR nem um período.
 - **Quando rodar:** ao fim de uma sessão que foi mais difícil do que deveria, em que o agente demorou a achar algo, cometeu um erro que uma ferramenta pegaria ou ficou sem uma informação. Uma sessão sem problemas tem pouco a ensinar, e rodar depois de toda sessão produz regras de que ninguém precisava. Ela não deve ser disparada automaticamente.
-- **Sessão longa:** se o contexto da sessão atual já está degradado, limpe a sessão e rode a `/retro` numa sessão nova, apontando para a anterior.
+- **Sessão longa:** se o contexto da sessão atual já está degradado, limpe a sessão e rode a `/adlc-retro` numa sessão nova, apontando para a anterior.
 
 Cada proposta cai em uma categoria, e a categoria define onde a correção entra:
 
@@ -372,19 +377,23 @@ Onde está cada skill, workflow e plugin que o fluxo usa.
 | Item | Tipo | Onde |
 | --- | --- | --- |
 | `tlc-spec-lean` | skill de terceiros, copiada | `skills/engineering/build/tlc-spec-lean/` |
-| `tlc-spec-lean-plan` | skill | `skills/engineering/build/tlc-spec-lean-plan/` |
+| `adlc-plan` | skill | `skills/engineering/build/adlc-plan/` |
 | `tlc-plan-view` | skill | `skills/engineering/build/tlc-plan-view/` |
-| `setup-automated-checks` | skill | `skills/engineering/build/setup-automated-checks/` |
+| `adlc-setup` | skill | `skills/engineering/build/adlc-setup/` |
+| `adlc-setup-agent-skills` | skill de terceiros, copiada | `skills/engineering/build/adlc-setup-agent-skills/` |
+| `adlc-retro` | skill de terceiros, copiada | `skills/engineering/code-review/adlc-retro/` |
+| `pr-description` | skill | `skills/engineering/code-review/pr-description/` |
+| `show-me` | skill de terceiros, copiada | `skills/learning/show-me/` |
 | `grill-with-ui` | skill de terceiros, copiada | `skills/productivity/grill-with-ui/` |
 | `improve-tech-writing` | skill | `skills/productivity/improve-tech-writing/` |
 | `docs-generator` | skill | `skills/engineering/documentation/docs-generator/` |
 | `logbook` | skill | `skills/claude-code/logbook/` |
 | `matt-code-review` | skill de terceiros, copiada | `skills/engineering/code-review/matt-code-review/` |
 | `coupling-analysis` | skill de terceiros, copiada | `skills/engineering/architecture/coupling-analysis/` |
-| `tlc-spec-lean-workflow`, `code-review-flow` | workflows | `workflows/` |
+| `adlc-implement`, `adlc-code-review` | workflows | `workflows/` |
 | `thermos` | plugin próprio | `plugins/thermos/`, em `external-plugins.yaml` |
 | `tlc-discover`, `tlc-tickets`, `tlc-prd`, `the-fool`, `the-judge`, `domain-analysis`, `codenavi`, `legacy-migration-planner` | skills externas | `external-skills.yaml`, entrada `tlc-skills` |
-| `setup-matt-pocock-skills`, `grill-with-docs`, `grilling`, `domain-modeling`, `retro`, `codebase-design`, `improve-codebase-architecture` | skills externas | `external-skills.yaml`, entrada `mattpocock-skills` |
+| `grill-with-docs`, `grilling`, `domain-modeling`, `writing-for-agents`, `codebase-design`, `improve-codebase-architecture` | skills externas | `external-skills.yaml`, entrada `mattpocock-skills` |
 | `claude-md-management` (`claude-md-improver`) | plugin externo | `external-plugins.yaml` |
 | `claude-code-setup` | plugin externo | `external-plugins.yaml` |
 | Context7 | servidor MCP | `external-mcps.yaml` |
@@ -393,9 +402,9 @@ Onde está cada skill, workflow e plugin que o fluxo usa.
 
 `/init` e `/code-review` vêm com o Claude Code.
 
-O plugin `linear` não é citado pelo nome no fluxo. A `/tlc-spec-lean-plan` e o workflow descobrem o tracker pelas ferramentas MCP disponíveis, e é esse plugin que as fornece para o Linear.
+O plugin `linear` não é citado pelo nome no fluxo. A `/adlc-plan` e o workflow descobrem o tracker pelas ferramentas MCP disponíveis, e é esse plugin que as fornece para o Linear.
 
-Todo item citado no fluxo está copiado no Dev-OS ou declarado em um catálogo.
+Todo item citado no fluxo está copiado no Dev-OS ou declarado em um catálogo. A lista do que o fluxo principal exige numa máquina fica em `scripts/check-flow.sh`, dentro da `adlc-setup`: ao acrescentar ou tirar um item do fluxo, atualize esse script.
 
 ### Estado desta máquina em 2026-12-06
 
@@ -406,24 +415,31 @@ Todo item citado no fluxo está copiado no Dev-OS ou declarado em um catálogo.
 
 Este documento é a fonte. O [bloco "Versão 3.0 (10/2026)"](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778) da página AI SDLC é uma cópia para leitura: ao mudar o fluxo aqui, replique a mudança lá.
 
-Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills: o que a `/setup-matt-pocock-skills` grava e a ordem do setup, os passos da `/tlc-spec-lean-plan`, a revisão do plano, os detalhes do workflow e do `code-review-flow`, os nomes `/retro` e `CODING_STANDARDS.md`, a entrada da `/retro` e a remoção da `karpathy-guidelines`. Não há pendência de sincronização.
+Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills, e naquela data não havia pendência.
+
+**Pendente desde 2026-12-11:** o bloco ainda usa os nomes antigos e o setup em cinco passos manuais. Falta replicar:
+
+- os nomes novos: `/adlc-setup` (era `/setup-automated-checks`), `/adlc-plan` (era `/tlc-spec-lean-plan`), `adlc-implement` (era `tlc-spec-lean-workflow`), `adlc-code-review` (era `code-review-flow`), `/adlc-retro` (era `/retro`) e `adlc-setup-agent-skills` (era `/setup-matt-pocock-skills`);
+- a seção 1, em que a `/adlc-setup` passou a instalar o que o fluxo usa, criar o `AGENTS.md` e rodar a `adlc-setup-agent-skills`.
 
 ## Versões conferidas
 
 | Item | Versão |
 | --- | --- |
 | `tlc-spec-lean` | 3.3.0 |
-| `tlc-spec-lean-plan` | 2.0.0 |
+| `adlc-plan` | 3.0.0 |
 | `tlc-plan-view` | 1.3.1 |
 | `grill-with-ui` | 1.4.0 |
-| `setup-automated-checks` | 1.1.0 |
+| `adlc-setup` | 2.0.0 |
+| `adlc-setup-agent-skills` | 1.0.0 |
+| `adlc-retro` | 1.0.0 |
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
-| `matt-code-review` | 1.1.0 |
-| `tlc-spec-lean-workflow` | 2.1.1 |
-| `code-review-flow` | 2.4.1 |
+| `matt-code-review` | 1.1.1 |
+| `adlc-implement` | 3.0.0 |
+| `adlc-code-review` | 3.0.0 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
 | `tlc-prd` (upstream) | 1.0.0 |
 
-As skills do Matt Pocock não têm versão; foram lidas da cópia instalada em `~/.claude/skills/` em 2026-12-06.
+As skills do Matt Pocock não têm versão no upstream. As instaladas por pacote foram lidas da cópia em `~/.claude/skills/` em 2026-12-06; as duas copiadas (`adlc-setup-agent-skills` e `adlc-retro`) vieram do upstream em 2026-12-11 e têm a versão da cópia do Dev-OS.

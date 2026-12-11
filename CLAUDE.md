@@ -15,8 +15,10 @@ See `CONTEXT.md` for the domain glossary (curated asset, per-project import, glo
 All scripts live in `scripts/`, `source common-functions.sh`, and follow the same shape: `SCRIPT_DIR`/`BASE_DIR` locate the Dev-OS clone, `PROJECT_DIR` is `$(pwd)`. You run them from inside a *target* project; they read from `~/dev-os` and write into the target's `.claude/` (per-project) or into `~/.claude/` (global). Source/dest paths are hardcoded to `$HOME/dev-os`, so the clone must live at `~/dev-os`.
 
 ```bash
-# Import curated assets into the current project (interactive picker; --all to skip it)
-~/dev-os/scripts/import-skills.sh [--all] [--overwrite]
+# Import curated assets into the current project (interactive picker; --all to skip it;
+# --only a,b,c picks by name without a terminal, here and in import-workflows.sh,
+# install-plugins.sh, install-external-skills.sh and install-mcps.sh)
+~/dev-os/scripts/import-skills.sh [--all | --only NAMES] [--overwrite]
 ~/dev-os/scripts/import-agents.sh [--all] [--overwrite]
 
 # Import curated assets globally into ~/.claude/ (all projects)
