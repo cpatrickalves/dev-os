@@ -417,10 +417,9 @@ Este documento é a fonte. O [bloco "Versão 3.0 (10/2026)"](https://app.notion.
 
 Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills, e naquela data não havia pendência.
 
-**Pendente desde 2026-12-11:** o bloco ainda usa os nomes antigos e o setup em cinco passos manuais. Falta replicar:
+Em 2026-12-11 o bloco recebeu os nomes `adlc-*` e o setup feito pela `/adlc-setup`. Não há pendência de sincronização.
 
-- os nomes novos: `/adlc-setup` (era `/setup-automated-checks`), `/adlc-plan` (era `/tlc-spec-lean-plan`), `adlc-implement` (era `tlc-spec-lean-workflow`), `adlc-code-review` (era `code-review-flow`), `/adlc-retro` (era `/retro`) e `adlc-setup-agent-skills` (era `/setup-matt-pocock-skills`);
-- a seção 1, em que a `/adlc-setup` passou a instalar o que o fluxo usa, criar o `AGENTS.md` e rodar a `adlc-setup-agent-skills`.
+Fora do bloco, a página mantém os nomes antigos de propósito: nas versões anteriores do fluxo, no diário e na seção de prompts.
 
 ## Versões conferidas
 
