@@ -1,16 +1,16 @@
 ---
 name: adlc-setup
-description: Prepare a project for the ADLC flow (adlc-plan, adlc-implement, adlc-code-review, adlc-retro), once per project and again when this skill changes. Installs the skills, workflows, plugins and MCP servers the flow needs, creates AGENTS.md, records the issue tracker and domain docs, and sets up or audits the deterministic checks (lint, format, types, tests, lockfile, build, hooks, CI) and CODING_STANDARDS.md, for Python and TypeScript, new or existing.
+description: Prepare a project for the ADLC (Agentic Development Life Cycle) flow (adlc-plan, adlc-implement, adlc-code-review, adlc-retro), once per project and again when this skill changes. Installs the skills, workflows, plugins and MCP servers the flow needs, creates AGENTS.md, records the issue tracker and domain docs, and sets up or audits the deterministic checks (lint, format, types, tests, lockfile, build, hooks, CI) and CODING_STANDARDS.md, for Python and TypeScript, new or existing.
 argument-hint: "[optional: audit | install | agents | python | typescript | hooks | ci | standards]"
 disable-model-invocation: true
 metadata:
-  version: "2.0.2"
+  version: "2.0.3"
   reference: "Matt Pocock, 'Fixing the PR Bottleneck' (AI Engineer Paris 2025): https://ai.engineer/talks/LlgiOCmFG_w-youtube-40c0a903db79223717ca"
 ---
 
 # ADLC Setup
 
-The ADLC flow takes an issue to a reviewed PR: `/adlc-plan` writes the plan with a person, the `adlc-implement` workflow builds it and runs `adlc-code-review` without questions, and `/adlc-retro` turns a hard session into new checks. This skill gives a project what those steps assume: the tools installed, an `AGENTS.md`, the issue tracker and domain docs on record, and a gate.
+ADLC is the Agentic Development Life Cycle, the flow that takes an issue to a reviewed PR: `/adlc-plan` writes the plan with a person, the `adlc-implement` workflow builds it and runs `adlc-code-review` without questions, and `/adlc-retro` turns a hard session into new checks. This skill gives a project what those steps assume: the tools installed, an `AGENTS.md`, the issue tracker and domain docs on record, and a gate.
 
 Agents write code faster than people review it. Three layers absorb the difference: deterministic **checks** (lint, format, types, tests), **review agents** that apply the team's standards, and a human who reviews only what cannot be undone. Checks cost CPU, not tokens or reviewer attention, so stack many of them; some exist only as **lie detectors** that catch a suite going green for the wrong reason (tautological tests, tests that read source text, mocks that cannot fail).
 

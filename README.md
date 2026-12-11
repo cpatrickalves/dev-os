@@ -44,7 +44,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | Skill | Description |
 |-------|-------------|
 | `/create-update-makefile` | Create or update a self-documenting Makefile |
-| `/adlc-setup` **global** | Prepare a project for the ADLC flow, once per project and again when the skill changes: install the skills, workflows, plugins and MCP servers the flow needs, create `AGENTS.md`, record the issue tracker and domain docs, and set up or audit the deterministic checks (lint, types, tests, hooks, CI) and `CODING_STANDARDS.md` for Python and TypeScript projects |
+| `/adlc-setup` **global** | Prepare a project for the ADLC (Agentic Development Life Cycle) flow, once per project and again when the skill changes: install the skills, workflows, plugins and MCP servers the flow needs, create `AGENTS.md`, record the issue tracker and domain docs, and set up or audit the deterministic checks (lint, types, tests, hooks, CI) and `CODING_STANDARDS.md` for Python and TypeScript projects |
 | `adlc-setup-agent-docs` **global** | Record a repo's issue tracker, triage labels and domain doc layout in `docs/agents/` and in the `## Agent skills` block of `AGENTS.md` (Matt Pocock's `setup-matt-pocock-skills`, renamed); `/adlc-setup` runs it |
 | `frontend-design` | Create distinctive, production-grade frontend interfaces |
 | `playwright-expert` | Write and debug Playwright E2E tests |

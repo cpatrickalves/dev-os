@@ -1,6 +1,6 @@
 # Software Factory
 
-Documentação do meu fluxo de desenvolvimento de software com agentes, o ADLC. O objetivo de médio prazo é uma fábrica de software agêntica: uma issue entra, um PR revisado sai, e a pessoa decide só o que não pode ser delegado.
+Documentação do meu fluxo de desenvolvimento de software com agentes, o ADLC (Agentic Development Life Cycle). O objetivo de médio prazo é uma fábrica de software agêntica: uma issue entra, um PR revisado sai, e a pessoa decide só o que não pode ser delegado.
 
 Esta pasta descreve o fluxo como ele roda hoje. As skills, os workflows e os plugins que o executam ficam no restante do Dev-OS; aqui fica a ordem em que são usados, o que cada etapa recebe e o que entrega.
 

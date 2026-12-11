@@ -20,10 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with its version and each step's result, which is how a later run knows
   the setup is behind the skill. New arguments: `install` and `agents`.
 
-- `adlc-setup-agent-docs` (`skills/engineering/build/`, global, 1.0.0) and
-  `/adlc-retro` (`skills/engineering/code-review/`, global, 1.0.0):
+- `adlc-setup-agent-docs` (`skills/engineering/build/`, global, 1.0.1) and
+  `/adlc-retro` (`skills/engineering/code-review/`, global, 1.0.1):
   third-party copies of Matt Pocock's `setup-matt-pocock-skills` and `retro`,
-  renamed. The first also lost `disable-model-invocation`, so `/adlc-setup`
+  renamed and without `agents/openai.yaml`. The first also lost `disable-model-invocation`, so `/adlc-setup`
   can invoke it. Both left the `mattpocock-skills` entry of
   `external-skills.yaml`.
 
@@ -200,7 +200,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The flow's steps share the `adlc-` prefix. Renamed:
+- The flow's steps share the `adlc-` prefix (Agentic Development Life Cycle). Renamed:
   `/setup-automated-checks` to `/adlc-setup` (now global),
   `/tlc-spec-lean-plan` to `/adlc-plan` (3.0.0), the workflow
   `tlc-spec-lean-workflow` to `adlc-implement` (3.0.0) and the workflow

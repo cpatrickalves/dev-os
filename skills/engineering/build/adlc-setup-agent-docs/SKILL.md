@@ -2,9 +2,9 @@
 name: adlc-setup-agent-docs
 description: "Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout. Run once before first use of the other engineering skills; /adlc-setup runs it as one of its steps."
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   last_synced: "2026-12-11"
-  local_changes: "Renamed from setup-matt-pocock-skills to adlc-setup-agent-docs. Removed disable-model-invocation so /adlc-setup can invoke it."
+  local_changes: "Renamed from setup-matt-pocock-skills to adlc-setup-agent-docs. Removed disable-model-invocation so /adlc-setup can invoke it. Dropped agents/openai.yaml, which only other agents read."
   author: Matt Pocock
   source: "https://github.com/mattpocock/skills/tree/main/skills/engineering/setup-matt-pocock-skills"
 ---

@@ -1,9 +1,9 @@
 # Fluxo de desenvolvimento
 
-Como uma ideia vira um PR revisado, etapa por etapa, com a skill, o workflow ou o plugin que executa cada uma.
+O ADLC (Agentic Development Life Cycle): como uma ideia vira um PR revisado, etapa por etapa, com a skill, o workflow ou o plugin que executa cada uma.
 
 - **Fonte:** este documento. O bloco do Notion de onde ele veio, ["Versão 3.0 (10/2026)" na página AI SDLC](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778), foi corrigido em 2026-12-06 para dizer o mesmo. Ver [Sincronização com o Notion](#sincronização-com-o-notion).
-- **Conferido em:** 2026-12-06, contra as versões da tabela; os nomes `adlc-*` e a seção 1 são de 2026-12-11. A seção 4 não foi conferida de novo contra o workflow depois da 2.0.2. Ver [Versões conferidas](#versões-conferidas).
+- **Conferido em:** 2026-12-06, contra as versões da tabela; os nomes `adlc-*` e a seção 1 são de 2026-12-11. Ver [Versões conferidas](#versões-conferidas).
 
 ## Visão geral
 
@@ -421,9 +421,9 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `adlc-plan` | 3.0.0 |
 | `tlc-plan-view` | 1.3.1 |
 | `grill-with-ui` | 1.4.0 |
-| `adlc-setup` | 2.0.2 |
-| `adlc-setup-agent-docs` | 1.0.0 |
-| `adlc-retro` | 1.0.0 |
+| `adlc-setup` | 2.0.3 |
+| `adlc-setup-agent-docs` | 1.0.1 |
+| `adlc-retro` | 1.0.1 |
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
 | `matt-code-review` | 1.1.2 |

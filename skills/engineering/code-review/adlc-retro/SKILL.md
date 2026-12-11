@@ -3,9 +3,9 @@ name: adlc-retro
 description: "Conduct a retrospective on a coding session."
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   last_synced: "2026-12-11"
-  local_changes: "Renamed from retro to adlc-retro."
+  local_changes: "Renamed from retro to adlc-retro. Dropped agents/openai.yaml, which only other agents read."
   author: Matt Pocock
   source: "https://github.com/mattpocock/skills/tree/main/skills/engineering/retro"
 ---
