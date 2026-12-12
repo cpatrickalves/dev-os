@@ -282,7 +282,5 @@ The skills cover the full stack I work with daily — from FastAPI backends and 
    skill hook, the installed plugins and mods of the catalogs, the `npx skills`
    packages and the skins. It updates only what differs from the clone and installs
    nothing new. `--files-only` updates only the copied files and skins, skipping plugins, mods and packages.
-   It matches by name, so it does not follow a rename: after the `adlc-*` rename, run
-   `~/dev-os/scripts/migrate-adlc-names.sh` once per machine (`--dry-run` to only see the
-   list). It removes the old skill and workflow names and installs the new one of each.
+   It matches by name, so it does not follow a rename.
 7. Use `/create-simple-feature-prd` to write a feature PRD, `/pr-description` to write a PR description, or any other skill

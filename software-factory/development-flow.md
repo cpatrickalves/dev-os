@@ -48,8 +48,6 @@ Com o Dev-OS clonado em `~/dev-os`, instale a skill de setup e o registro de uso
 
 Depois de um `git pull`, `~/dev-os/scripts/update-all.sh` atualiza o que já está instalado.
 
-Numa máquina que ainda tem os nomes anteriores a `adlc-*`, rode uma vez `~/dev-os/scripts/migrate-adlc-names.sh` (`--dry-run` só lista). Ele remove as skills e os workflows com o nome antigo, em `~/.claude` e nos projetos, e instala o nome novo de cada um que removeu.
-
 ### 1.2 No repositório do projeto, com a `/adlc-setup`
 
 ```

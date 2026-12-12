@@ -27,13 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can invoke it. Both left the `mattpocock-skills` entry of
   `external-skills.yaml`.
 
-- `scripts/migrate-adlc-names.sh`: run once per machine after the pull.
-  It removes the old names from `~/.claude` and from the projects Claude
-  Code knows about (`setup-automated-checks`, `tlc-spec-lean-plan`, the
-  package skills `setup-matt-pocock-skills` and `retro`, and the two
-  workflows), then installs the new name of each one removed, globally.
-  `--dry-run` only lists them.
-
 - `--only a,b,c` in `import-skills.sh`, `import-workflows.sh`,
   `install-plugins.sh`, `install-external-skills.sh` and `install-mcps.sh`:
   selects the named entries without the interactive picker, and fails on a
@@ -206,8 +199,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tlc-spec-lean-workflow` to `adlc-implement` (3.0.0) and the workflow
   `code-review-flow` to `adlc-code-review` (3.0.0). Nothing else changed in
   the three renamed without new steps. `update-all.sh` only updates what is
-  installed under the same name, so a machine that has the old names runs
-  `scripts/migrate-adlc-names.sh` once (see Added). Entries below this one
+  installed under the same name, so on a machine that has the old names, remove them and
+  import the new ones by hand. Entries below this one
   keep the names of their time.
 
 - `matt-code-review` 1.1.2 names `/adlc-setup-agent-docs` as the skill

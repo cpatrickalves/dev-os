@@ -43,10 +43,6 @@ All scripts live in `scripts/`, `source common-functions.sh`, and follow the sam
 # output styles, the hook, catalog plugins/mods, npx skill packages, skins)
 ~/dev-os/scripts/update-all.sh [--dry-run] [--yes] [--project DIR] [--files-only] [--verbose]
 
-# Once per machine after the adlc-* rename: remove the old skill and workflow names
-# (~/.claude and each project) and install the new name of each one removed
-~/dev-os/scripts/migrate-adlc-names.sh [--dry-run] [--yes] [--project DIR] [--no-install] [--verbose]
-
 # Report, diff or merge (--apply) upstream changes into third-party skills; works on ~/dev-os itself
 ~/dev-os/scripts/sync-third-party-skills.sh [--all] [--apply] [--verbose]
 
