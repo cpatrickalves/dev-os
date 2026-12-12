@@ -47,6 +47,7 @@ making them available in every project.
 
 Options:
     --all              Import all available workflows (skip selection)
+    --only NAMES       Select only these names, comma-separated (no picker)
     --overwrite        Overwrite existing workflows without prompting
     --verbose          Show detailed output
     -h, --help         Show this help message
@@ -70,6 +71,14 @@ parse_arguments() {
             --all)
                 IMPORT_ALL="true"
                 shift
+                ;;
+            --only)
+                if [[ $# -lt 2 || -z "$2" ]]; then
+                    print_error "--only needs a comma-separated list of names."
+                    exit 1
+                fi
+                PICKER_ONLY="$2"
+                shift 2
                 ;;
             --overwrite)
                 OVERWRITE="true"

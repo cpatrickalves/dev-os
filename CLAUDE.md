@@ -15,8 +15,10 @@ See `CONTEXT.md` for the domain glossary (curated asset, per-project import, glo
 All scripts live in `scripts/`, `source common-functions.sh`, and follow the same shape: `SCRIPT_DIR`/`BASE_DIR` locate the Dev-OS clone, `PROJECT_DIR` is `$(pwd)`. You run them from inside a *target* project; they read from `~/dev-os` and write into the target's `.claude/` (per-project) or into `~/.claude/` (global). Source/dest paths are hardcoded to `$HOME/dev-os`, so the clone must live at `~/dev-os`.
 
 ```bash
-# Import curated assets into the current project (interactive picker; --all to skip it)
-~/dev-os/scripts/import-skills.sh [--all] [--overwrite]
+# Import curated assets into the current project (interactive picker; --all to skip it;
+# --only a,b,c picks by name without a terminal, here and in import-workflows.sh,
+# install-plugins.sh, install-external-skills.sh and install-mcps.sh)
+~/dev-os/scripts/import-skills.sh [--all | --only NAMES] [--overwrite]
 ~/dev-os/scripts/import-agents.sh [--all] [--overwrite]
 
 # Import curated assets globally into ~/.claude/ (all projects)
@@ -40,6 +42,10 @@ All scripts live in `scripts/`, `source common-functions.sh`, and follow the sam
 # (skills/agents in ~/.claude and in each project in ~/.claude.json, workflows,
 # output styles, the hook, catalog plugins/mods, npx skill packages, skins)
 ~/dev-os/scripts/update-all.sh [--dry-run] [--yes] [--project DIR] [--files-only] [--verbose]
+
+# Once per machine after the adlc-* rename: remove the old skill and workflow names
+# (~/.claude and each project) and install the new name of each one removed
+~/dev-os/scripts/migrate-adlc-names.sh [--dry-run] [--yes] [--project DIR] [--no-install] [--verbose]
 
 # Report, diff or merge (--apply) upstream changes into third-party skills; works on ~/dev-os itself
 ~/dev-os/scripts/sync-third-party-skills.sh [--all] [--apply] [--verbose]

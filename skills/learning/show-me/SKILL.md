@@ -4,7 +4,7 @@ description: Help the user understand the current topic visually with concise di
 metadata:
   version: "2.0.0"
   last_synced: "2026-10-26"
-  local_changes: "Removed disable-model-invocation so agents can invoke it (the code-review-flow report writer does)."
+  local_changes: "Removed disable-model-invocation so agents can invoke it (the adlc-code-review report writer does)."
   source: "https://github.com/humanlayer/skills/tree/main/plugins/show-me/skills/show-me"
 ---
 

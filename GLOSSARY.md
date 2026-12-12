@@ -9,5 +9,5 @@ Um `.specs/features/<feature>/plan.md` escrito pela tlc-spec-lean, com a linha `
 _Avoid_: spec, design doc
 
 **Gate de conclusão**:
-No `tlc-spec-lean-workflow`: a árvore limpa, os comandos de teste, build e lint do repositório saindo com 0 no HEAD final, as linhas `**Review:**` e `**Fix pass:**` no plano e o `review.md` em disco.
+No `adlc-implement`: a árvore limpa, os comandos de teste, build e lint do repositório saindo com 0 no HEAD final, as linhas `**Review:**` e `**Fix pass:**` no plano e o `review.md` em disco.
 _Avoid_: done, testes passando

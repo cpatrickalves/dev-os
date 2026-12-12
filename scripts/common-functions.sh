@@ -523,8 +523,42 @@ _pk_render() {
     _PK_prev_lines=$n
 }
 
+# Resolve PICKER_ONLY (comma-separated names, from a script's --only) against
+# PICKER_NAMES without a terminal. A name the list does not have is an error,
+# so a caller never believes something was installed when it was skipped.
+_pk_select_only() {
+    local -a wanted
+    IFS=',' read -r -a wanted <<< "$PICKER_ONLY"
+    local w i found
+    for w in "${wanted[@]}"; do
+        w="${w#"${w%%[![:space:]]*}"}"
+        w="${w%"${w##*[![:space:]]}"}"
+        [[ -z "$w" ]] && continue
+        found=""
+        for i in "${!PICKER_NAMES[@]}"; do
+            case "${PICKER_NAMES[$i]}" in
+                "$w"|"$w (global)"|"$w (local)")
+                    PICKER_SELECTED+=("$i"); found=1; break ;;
+            esac
+        done
+        if [[ -z "$found" ]]; then
+            print_error "--only: no ${PICKER_NOUN%s} named '$w'."
+            exit 1
+        fi
+    done
+    if [[ ${#PICKER_SELECTED[@]} -eq 0 ]]; then
+        print_error "--only needs at least one name."
+        exit 1
+    fi
+}
+
 select_items() {
     PICKER_SELECTED=()
+
+    if [[ -n "${PICKER_ONLY:-}" ]]; then
+        _pk_select_only
+        return
+    fi
 
     # Non-TTY guard: no interactive terminal is a deterministic error,
     # not a hang in a raw-mode loop that cannot work.

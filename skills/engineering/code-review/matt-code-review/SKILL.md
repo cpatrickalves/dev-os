@@ -2,9 +2,9 @@
 name: matt-code-review
 description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
 metadata:
-  version: "1.1.0"
+  version: "1.1.2"
   last_synced: "2026-12-05"
-  local_changes: "Renamed to matt-code-review so it does not clash with the built-in /code-review."
+  local_changes: "Renamed to matt-code-review so it does not clash with the built-in /code-review. Points at /adlc-setup-agent-docs, the Dev-OS copy of the setup skill (local-changes.md)."
   author: Matt Pocock
   source: "https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review"
 ---
@@ -16,7 +16,7 @@ Two-axis review of the changes since a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
-The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+The issue tracker should have been provided to you. If not, tell the user to run `/adlc-setup-agent-docs`.
 
 ## Process
 

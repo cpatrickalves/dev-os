@@ -91,6 +91,7 @@ with \`npx skills add\` (the same command does both).
 
 Options:
     --all              Select every package (skip the interactive picker)
+    --only NAMES       Select only these names, comma-separated (no picker)
     --verbose          Show command output (default: only on failure)
     -h, --help         Show this help message
 
@@ -113,6 +114,14 @@ parse_arguments() {
             --all)
                 INSTALL_ALL="true"
                 shift
+                ;;
+            --only)
+                if [[ $# -lt 2 || -z "$2" ]]; then
+                    print_error "--only needs a comma-separated list of names."
+                    exit 1
+                fi
+                PICKER_ONLY="$2"
+                shift 2
                 ;;
             --verbose)
                 VERBOSE="true"

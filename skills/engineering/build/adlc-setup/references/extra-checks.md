@@ -1,6 +1,6 @@
 # Extra checks
 
-Checks cost CPU, so the default set is a floor. Each entry says what lie or defect it catches, how to install it and where it runs. **Tier 1** fits every project and is offered as a multi-select in Step 2. **Tier 2** depends on the project's shape; offer an entry only when the audit shows the shape.
+Checks cost CPU, so the default set is a floor. Each entry says what lie or defect it catches, how to install it and where it runs. **Tier 1** fits every project and is offered as a multi-select in Step 5. **Tier 2** depends on the project's shape; offer an entry only when the audit shows the shape.
 
 ## Tier 1: offer to every project
 

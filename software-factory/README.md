@@ -1,6 +1,6 @@
 # Software Factory
 
-Documentação do meu fluxo de desenvolvimento de software com agentes. O objetivo de médio prazo é uma fábrica de software agêntica: uma issue entra, um PR revisado sai, e a pessoa decide só o que não pode ser delegado.
+Documentação do meu fluxo de desenvolvimento de software com agentes, o ADLC (Agentic Development Life Cycle). O objetivo de médio prazo é uma fábrica de software agêntica: uma issue entra, um PR revisado sai, e a pessoa decide só o que não pode ser delegado.
 
 Esta pasta descreve o fluxo como ele roda hoje. As skills, os workflows e os plugins que o executam ficam no restante do Dev-OS; aqui fica a ordem em que são usados, o que cada etapa recebe e o que entrega.
 
@@ -12,16 +12,19 @@ Esta pasta descreve o fluxo como ele roda hoje. As skills, os workflows e os plu
 
 ## Estado atual
 
-O fluxo tem dois trechos:
+As etapas do fluxo têm o prefixo `adlc-`: `/adlc-setup` prepara o projeto, `/adlc-plan` planeja a issue, o workflow `adlc-implement` executa o plano, o workflow `adlc-code-review` revisa o PR e `/adlc-retro` faz a retrospectiva.
 
-1. **Planejamento, com uma pessoa.** A `/tlc-spec-lean-plan` lê a issue, pergunta as decisões de produto e para na aprovação do `plan.md`.
-2. **Execução, sem perguntas.** O `tlc-spec-lean-workflow` constrói o plano, revisa, corrige, abre o PR, roda o code review, sincroniza a documentação e confere o gate. O que só a pessoa decide chega no comentário de fechamento do PR.
+Depois do setup, o fluxo tem dois trechos:
+
+1. **Planejamento, com uma pessoa.** A `/adlc-plan` lê a issue, pergunta as decisões de produto e para na aprovação do `plan.md`.
+2. **Execução, sem perguntas.** O `adlc-implement` constrói o plano, revisa, corrige, abre o PR, roda o code review, sincroniza a documentação e confere o gate. O que só a pessoa decide chega no comentário de fechamento do PR.
 
 ### Onde uma pessoa ainda atua
 
 Esta lista é o ponto de partida para automatizar o que falta:
 
-- Escolher a issue e iniciar a `/tlc-spec-lean-plan`.
+- Rodar a `/adlc-setup` uma vez por projeto, e de novo quando a skill muda.
+- Escolher a issue e iniciar a `/adlc-plan`.
 - Responder as decisões de produto e aprovar o plano.
 - Colar o comando que inicia o workflow. A skill de planejamento entrega o comando pronto, mas não o executa.
 - Ler o comentário de fechamento do PR, resolver as pendências listadas e fazer o merge.

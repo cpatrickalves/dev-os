@@ -34,9 +34,9 @@ skills:
     scope: project
 
   - name: mattpocock-skills
-    description: Matt Pocock skills for domain modeling, design, architecture review, debugging, planning, grilling and handoff (code-review is copied as matt-code-review)
+    description: Matt Pocock skills for domain modeling, design, architecture review, debugging, planning, grilling and handoff (copied into skills/: code-review as matt-code-review, setup-matt-pocock-skills as adlc-setup-agent-docs, retro as adlc-retro)
     source: mattpocock/skills
-    skills: domain-modeling, diagnosing-bugs, codebase-design, improve-codebase-architecture, setup-ts-deep-modules, wayfinder, setup-matt-pocock-skills, retro, grill-me, grilling, grill-with-docs, handoff, writing-for-agents
+    skills: domain-modeling, diagnosing-bugs, codebase-design, improve-codebase-architecture, setup-ts-deep-modules, wayfinder, grill-me, grilling, grill-with-docs, handoff, writing-for-agents
     scope: global
 
   - name: bm-skills

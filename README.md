@@ -44,7 +44,8 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | Skill | Description |
 |-------|-------------|
 | `/create-update-makefile` | Create or update a self-documenting Makefile |
-| `/setup-automated-checks` | Set up or audit deterministic checks (lint, types, tests, hooks, CI) and the review files (`CODING_STANDARDS.md`, `AGENTS.md` pointers) for Python and TypeScript projects |
+| `/adlc-setup` **global** | Prepare a project for the ADLC (Agentic Development Life Cycle) flow, once per project and again when the skill changes: install the skills, workflows, plugins and MCP servers the flow needs, create `AGENTS.md`, record the issue tracker and domain docs, and set up or audit the deterministic checks (lint, types, tests, hooks, CI) and `CODING_STANDARDS.md` for Python and TypeScript projects |
+| `adlc-setup-agent-docs` **global** | Record a repo's issue tracker, triage labels and domain doc layout in `docs/agents/` and in the `## Agent skills` block of `AGENTS.md` (Matt Pocock's `setup-matt-pocock-skills`, renamed); `/adlc-setup` runs it |
 | `frontend-design` | Create distinctive, production-grade frontend interfaces |
 | `playwright-expert` | Write and debug Playwright E2E tests |
 | `python-async-postgres` | Set up async PostgreSQL with SQLAlchemy and test fixtures |
@@ -53,7 +54,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `python-fastapi-projects` | Create production-ready FastAPI projects with async SQLAlchemy |
 | `tlc-plan-view` **global** | Turn a `tlc-spec-lean` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 | `tlc-spec-lean` **global** | Plan a feature with a human, after a fresh sub-agent tried to break the plan; build it one committed slice at a time; then have a fresh sub-agent review it and make one fix pass (Tech Leads Club's skill, unchanged) |
-| `/tlc-spec-lean-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `tlc-spec-lean-workflow`; records in the logbook where the work stands |
+| `/adlc-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `adlc-implement`; records in the logbook where the work stands |
 
 #### `engineering/code-review/` — reviewing code and PRs
 
@@ -62,6 +63,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `/pr-review-to-subtasks` **global** | Create work-item subtasks from a review file |
 | `pr-description` **global** | Write a PR title and description |
 | `matt-code-review` **global** | Review a diff on two axes, the repo's standards and the spec (Matt Pocock's `code-review`, renamed) |
+| `/adlc-retro` **global** | Retrospective on a coding session: proposes navigation pointers, automated checks and coding standards for the agent's environment (Matt Pocock's `retro`, renamed) |
 
 #### `engineering/documentation/` — docs, specs, and changelogs
 
@@ -95,7 +97,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `/explainer-graphic` | Create visual infographics using real-world analogies |
 | `/knowledge-distiller` | Distill transcripts, articles, or notes into a PT-BR knowledge document |
 | `/talk-digest` | Turn an automatic talk transcript into a short, critical PT-BR record for later reference |
-| `/show-me` **global** | Explain the current topic visually with diagrams, code-shape sketches, and HTML; agents can invoke it too (the `code-review-flow` report writer does) |
+| `/show-me` **global** | Explain the current topic visually with diagrams, code-shape sketches, and HTML; agents can invoke it too (the `adlc-code-review` report writer does) |
 
 #### `productivity/` — writing, diagrams, and everyday tools
 
@@ -123,7 +125,7 @@ Third-party assets that are installed, not copied, are declared in YAML catalogs
 | `github` | official | user | GitHub plugin |
 | `claude-md-management` | official | user | CLAUDE.md management |
 | `claude-code-setup` | official | user | Claude Code setup helper |
-| `linear` | official | user | Linear issue tracker tools, used by `/tlc-spec-lean-plan` and the workflows to read and move issues |
+| `linear` | official | user | Linear issue tracker tools, used by `/adlc-plan` and the workflows to read and move issues |
 | `thermos` | dev-os (this repo, `plugins/`) | user | Thermo-nuclear branch review |
 | `pyright-lsp` | official | project | Python type checking |
 | `typescript-lsp` | official | project | TypeScript type checking |
@@ -150,7 +152,7 @@ Third-party assets that are installed, not copied, are declared in YAML catalogs
 | `langchain-skills` | [langchain-ai/langchain-skills](https://github.com/langchain-ai/langchain-skills) | project | LangChain, LangGraph and Deep Agents skills |
 | `shadcn-ui` | [shadcn/ui](https://ui.shadcn.com/docs/skills) | project | shadcn/ui skills |
 | `tlc-skills` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | global | Tech Leads Club skills: `tlc-discover`, `tlc-prd`, `tlc-tickets`, `technical-design-doc-creator`, `security-threat-model`, `the-fool`, `the-judge`, `demo`, `domain-analysis`, `codenavi`, `legacy-migration-planner` |
-| `mattpocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | global | Matt Pocock skills: `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `setup-ts-deep-modules`, `wayfinder`, `setup-matt-pocock-skills`, `retro`, `grill-me`, `grilling`, `grill-with-docs`, `handoff`, `writing-for-agents` |
+| `mattpocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | global | Matt Pocock skills: `domain-modeling`, `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `setup-ts-deep-modules`, `wayfinder`, `grill-me`, `grilling`, `grill-with-docs`, `handoff`, `writing-for-agents` |
 | `bm-skills` | [buildermethods/bm-skills](https://github.com/buildermethods/bm-skills) | global | Builder Methods skill: `bm-prd-creator` (PRD and milestones from a structured interview) |
 | `tlc-playwright` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | project | Tech Leads Club skill: `playwright-skill` (browser automation and testing) |
 
@@ -178,14 +180,14 @@ Multi-agent workflow scripts in `workflows/`, installed globally into `~/.claude
 
 | Workflow | Description |
 |----------|-------------|
-| `code-review-flow` | Review an existing PR with several reviewers in parallel (`REVIEWERS` in the script) have verifiers judge every finding against the code in parallel batches, and produce a final report plus a reviewer evaluation in `~/.claude/review-evals/` (severity, verdict and rejection category per finding, built by the script); a PR that changes fewer than 200 production lines (tests, docs and lockfiles excluded) gets the two-reviewer panel, any other gets all four, and `tier: "full"` or `tier: "small"` in `args` overrides the choice; every reviewer reads the PR's description and its comments (general, reviews and inline), the PR's issue and its comments (tracker detected per project), the related issues, the repository's coding standards, the CI result on the head and, when given, the feature plan, from one shared worktree at the head; works with GitHub, GitLab and Azure DevOps |
-| `tlc-spec-lean-workflow` | Take a plan approved in `tlc-spec-lean` to a reviewed PR: build it slice by slice, have a fresh agent review it against the request, make the one fix pass, open the PR, review it with `code-review-flow` and the plan, apply the fixes, audit the docs, run the repository's own test, build and lint commands as the gate, and close with one PR comment that lists what is left for the user |
+| `adlc-code-review` | Review an existing PR with several reviewers in parallel (`REVIEWERS` in the script) have verifiers judge every finding against the code in parallel batches, and produce a final report plus a reviewer evaluation in `~/.claude/review-evals/` (severity, verdict and rejection category per finding, built by the script); a PR that changes fewer than 200 production lines (tests, docs and lockfiles excluded) gets the two-reviewer panel, any other gets all four, and `tier: "full"` or `tier: "small"` in `args` overrides the choice; every reviewer reads the PR's description and its comments (general, reviews and inline), the PR's issue and its comments (tracker detected per project), the related issues, the repository's coding standards, the CI result on the head and, when given, the feature plan, from one shared worktree at the head; works with GitHub, GitLab and Azure DevOps |
+| `adlc-implement` | Take a plan approved in `tlc-spec-lean` to a reviewed PR: build it slice by slice, have a fresh agent review it against the request, make the one fix pass, open the PR, review it with `adlc-code-review` and the plan, apply the fixes, audit the docs, run the repository's own test, build and lint commands as the gate, and close with one PR comment that lists what is left for the user |
 
 Each script carries `version: 'X.Y.Z'` in its `meta`, raised by every commit that changes it (`scripts/check.sh` enforces it).
 
-`tlc-spec-lean-workflow` runs `code-review-flow` as a sub-workflow (`workflow()`), so the review logic lives in one script; it takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `code-review-flow` cannot call another workflow.
+`adlc-implement` runs `adlc-code-review` as a sub-workflow (`workflow()`), so the review logic lives in one script; it takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `adlc-code-review` cannot call another workflow.
 
-The final report's HTML explains each high and medium finding with a `show-me` view, uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed; `html: false` in `args` skips the page, and `tlc-spec-lean-workflow` passes it. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
+The final report's HTML explains each high and medium finding with a `show-me` view, uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed; `html: false` in `args` skips the page, and `adlc-implement` passes it. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
 
 ### Output Styles
 
@@ -259,7 +261,10 @@ The skills cover the full stack I work with daily — from FastAPI backends and 
    installed and Claude Code opened once, `~/dev-os/scripts/import-skins.sh` gives it
    the skins and settings versioned in [`configs/claude-skins`](configs/README.md).
    MCP servers go through `~/dev-os/scripts/install-mcps.sh` (`--dry-run` to only see
-   what it would add).
+   what it would add). `import-skills.sh`, `import-workflows.sh`, `install-plugins.sh`,
+   `install-external-skills.sh` and `install-mcps.sh` also take `--only a,b,c`, which
+   selects those names without the picker; `/adlc-setup` installs what the flow needs
+   through it.
 4. Once per machine, run `~/dev-os/scripts/setup-skill-hook.sh` to log skill usage,
    `~/dev-os/herdr/setup-hccr.sh` on machines with herdr-core to get
    [`hccr`](herdr/README.md#hccr),
@@ -277,4 +282,7 @@ The skills cover the full stack I work with daily — from FastAPI backends and 
    skill hook, the installed plugins and mods of the catalogs, the `npx skills`
    packages and the skins. It updates only what differs from the clone and installs
    nothing new. `--files-only` updates only the copied files and skins, skipping plugins, mods and packages.
+   It matches by name, so it does not follow a rename: after the `adlc-*` rename, run
+   `~/dev-os/scripts/migrate-adlc-names.sh` once per machine (`--dry-run` to only see the
+   list). It removes the old skill and workflow names and installs the new one of each.
 7. Use `/create-simple-feature-prd` to write a feature PRD, `/pr-description` to write a PR description, or any other skill
