@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `install-plugins.sh`, `install-external-skills.sh` and `install-mcps.sh`:
   selects the named entries without the interactive picker, and fails on a
   name the list does not have. `/adlc-setup` installs through it.
+  `sync-third-party-skills.sh` takes it too, among the skills with upstream
+  changes.
 
 - `software-factory/`: my development flow, step by step (setup, project
   planning, task planning, the run of `tlc-spec-lean-workflow`, retro and the
@@ -564,6 +566,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   decision with a concrete case.
 
 - `tlc-dev-flow` 2.1.0: a stage whose agent stalls on every attempt, fails its
+- `sync-third-party-skills.sh --apply` reported `last_synced set` without
+  writing it when the merge left a conflict inside the frontmatter, which
+  happens whenever upstream bumps `metadata.version`. It now writes the key
+  through the conflict markers, and reports an error for a key it could not
+  write.
   schema five times or runs out of budget no longer ends the run with an
   error. `agent()` throws in those cases when awaited directly, so the run
   skipped the report, the logbook and `user_actions`; every call now goes

@@ -17,7 +17,7 @@ All scripts live in `scripts/`, `source common-functions.sh`, and follow the sam
 ```bash
 # Import curated assets into the current project (interactive picker; --all to skip it;
 # --only a,b,c picks by name without a terminal, here and in import-workflows.sh,
-# install-plugins.sh, install-external-skills.sh and install-mcps.sh)
+# install-plugins.sh, install-external-skills.sh, install-mcps.sh and sync-third-party-skills.sh)
 ~/dev-os/scripts/import-skills.sh [--all | --only NAMES] [--overwrite]
 ~/dev-os/scripts/import-agents.sh [--all] [--overwrite]
 
@@ -44,7 +44,7 @@ All scripts live in `scripts/`, `source common-functions.sh`, and follow the sam
 ~/dev-os/scripts/update-all.sh [--dry-run] [--yes] [--project DIR] [--files-only] [--verbose]
 
 # Report, diff or merge (--apply) upstream changes into third-party skills; works on ~/dev-os itself
-~/dev-os/scripts/sync-third-party-skills.sh [--all] [--apply] [--verbose]
+~/dev-os/scripts/sync-third-party-skills.sh [--all | --only NAMES] [--apply] [--verbose]
 
 # One-time, per-machine: install the skill-usage logging hook into ~/.claude
 ~/dev-os/scripts/setup-skill-hook.sh
