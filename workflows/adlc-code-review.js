@@ -1,6 +1,6 @@
 export const meta = {
   name: 'adlc-code-review',
-  version: '3.0.0',
+  version: '3.0.1',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "adlc-code-review", args: "<PR url ou número>"})',
@@ -337,10 +337,9 @@ const THERMOS_BRIEF =
   `O que o seu roteiro espera nas seções "### Git / diff output" e "### Changed file contents" está no disco: o diff em "${pr.diff_path}" ` +
   `e os arquivos na cópia do head em "${pr.head_tree}". `
 // A matt-code-review não tem tipo de agente por eixo: a parte carrega a skill e executa um eixo.
-// O limite de 400 palavras do brief da skill serve ao agregador dela, que aqui não roda.
 const MATT_BRIEF =
   `O ponto fixo do passo 1 é o merge-base ${pr.merge_base}, e o diff já está em "${pr.diff_path}". ` +
-  'O agregador da skill não roda aqui: o seu relatório é a entrega do eixo, do tamanho que os achados pedirem (as 400 palavras do brief valem para a resposta ao agregador). '
+  'O agregador da skill não roda aqui: o seu relatório é a entrega do eixo. '
 const judgeWorktree = `/tmp/the-judge-${prId}`
 const REVIEWERS = [
   {

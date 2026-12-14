@@ -3,7 +3,7 @@
 O ADLC (Agentic Development Life Cycle): como uma ideia vira um PR revisado, etapa por etapa, com a skill, o workflow ou o plugin que executa cada uma.
 
 - **Fonte:** este documento. O bloco do Notion de onde ele veio, ["Versão 3.0 (10/2026)" na página AI SDLC](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778), foi corrigido em 2026-12-06 para dizer o mesmo. Ver [Sincronização com o Notion](#sincronização-com-o-notion).
-- **Conferido em:** 2026-12-06, contra as versões da tabela; os nomes `adlc-*` e a seção 1 são de 2026-12-11. Ver [Versões conferidas](#versões-conferidas).
+- **Conferido em:** 2026-12-06, contra as versões da tabela; os nomes `adlc-*` e a seção 1 são de 2026-12-11, e as versões sincronizadas com o upstream, com os dois workflows, são de 2026-12-14. Ver [Versões conferidas](#versões-conferidas).
 
 ## Visão geral
 
@@ -270,8 +270,8 @@ A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
 | # | Etapa | Modelo | O que faz |
 | --- | --- | --- | --- |
 | 1 | Build | opus | A `tlc-spec-lean` constrói o plano fatia por fatia, com um commit por fatia. Só faz commits locais. Se ela recusar o plano, o workflow para. |
-| 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
-| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. Não há segunda revisão. |
+| 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`, que abre com o commit revisado na linha `verified_sha`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
+| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Quando a passada commitou código, o `review.md` ganha a linha `fix_pass_sha` com esse commit. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. Não há segunda revisão. |
 | 4 | PR | sonnet | Faz push, abre o PR com as capturas que o repositório pede e comenta o link na issue. Sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o workflow encerra. |
 | 5 | Code Review | opus | Roda o [`adlc-code-review`](#o-adlc-code-review) com o plano e a issue. |
 | 6 | PR Fixes | opus | Aplica os achados procedentes do relatório final, sob as regras de build da `tlc-spec-lean`. |
@@ -407,7 +407,9 @@ Este documento é a fonte. O [bloco "Versão 3.0 (10/2026)"](https://app.notion.
 
 Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills, e naquela data não havia pendência.
 
-Em 2026-12-11 o bloco recebeu os nomes `adlc-*` e o setup feito pela `/adlc-setup`. Não há pendência de sincronização.
+Em 2026-12-11 o bloco recebeu os nomes `adlc-*` e o setup feito pela `/adlc-setup`.
+
+Em 2026-12-14 as etapas Review e Fix Pass ganharam as linhas `verified_sha` e `fix_pass_sha` do `review.md`, da `tlc-spec-lean` 3.4.0, e o bloco recebeu as duas frases. Não há pendência de sincronização.
 
 Fora do bloco, a página mantém os nomes antigos de propósito: nas versões anteriores do fluxo, no diário e na seção de prompts.
 
@@ -415,20 +417,20 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 
 | Item | Versão |
 | --- | --- |
-| `tlc-spec-lean` | 3.3.0 |
+| `tlc-spec-lean` | 3.4.0 |
 | `adlc-plan` | 3.0.0 |
 | `tlc-plan-view` | 1.3.1 |
 | `grill-with-ui` | 1.4.0 |
 | `adlc-setup` | 2.0.3 |
-| `adlc-setup-agent-docs` | 1.0.1 |
+| `adlc-setup-agent-docs` | 1.1.0 |
 | `adlc-retro` | 1.0.1 |
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
-| `matt-code-review` | 1.1.2 |
-| `adlc-implement` | 3.0.0 |
-| `adlc-code-review` | 3.0.0 |
+| `matt-code-review` | 1.2.0 |
+| `adlc-implement` | 3.1.0 |
+| `adlc-code-review` | 3.0.1 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
 | `tlc-prd` (upstream) | 1.0.0 |
 
-As skills do Matt Pocock não têm versão no upstream. As instaladas por pacote foram lidas da cópia em `~/.claude/skills/` em 2026-12-06; as duas copiadas (`adlc-setup-agent-docs` e `adlc-retro`) vieram do upstream em 2026-12-11 e têm a versão da cópia do Dev-OS.
+As skills do Matt Pocock não têm versão no upstream. As instaladas por pacote foram lidas da cópia em `~/.claude/skills/` em 2026-12-06; as duas copiadas (`adlc-setup-agent-docs` e `adlc-retro`) vieram do upstream em 2026-12-11 e têm a versão da cópia do Dev-OS. A `adlc-setup-agent-docs` foi sincronizada de novo em 2026-12-14.

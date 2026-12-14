@@ -195,6 +195,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tlc-spec-lean` 3.4.0, synced from upstream (`32147a0`), unchanged. The
+  reviewer opens `review.md` with `verified_sha`, the commit it reviewed,
+  and a fix pass that committed code adds `fix_pass_sha` under it. The skill
+  only writes the two lines: a pull request hook may check them, and Dev-OS
+  has none.
+- `adlc-implement` 3.1.0 follows `tlc-spec-lean` 3.4.0. The reviewer's
+  prompt, a copy of the skill's, asks for the `verified_sha` line. In a
+  repository that tracks `.specs/`, the fix pass commits `fix_pass_sha` in a
+  commit of its own that touches only `review.md`. PR Fixes, Docs Audit and
+  the gate repair still commit after `fix_pass_sha`, so the hook the skill
+  suggests would refuse every PR of this workflow; the code review and the
+  gate cover those commits. `/adlc-plan` did not change: the plan format is
+  the same as in 3.3.0.
+- `adlc-setup-agent-docs` 1.1.0, synced from upstream (`dc4eb4d`): a legacy
+  `CONTEXT.md` is offered the rename to `GLOSSARY.md` only when it is a
+  glossary of domain terms, and a chosen `AGENTS.md` or `CLAUDE.md` that is a
+  symlink is edited at its target. The wayfinder's resolved tickets go under
+  the map's `## Decisions so far` heading.
+- `matt-code-review` 1.2.0, synced from upstream (`665a2d0`): the briefs of
+  the two sub-agents lost the 400-word limit.
+- `adlc-code-review` 3.0.1 no longer tells the two `matt-code-review` parts
+  that the 400-word limit does not apply to them: the skill dropped it.
+- `playwright-expert`, synced from upstream (`8c285cb`), still 1.1.0 as
+  upstream: the frontmatter names the official docs and the Playwright
+  version the skill was written against, and the reference table points at
+  the docs for what the skill does not cover.
+
 - The flow's steps share the `adlc-` prefix (Agentic Development Life Cycle). Renamed:
   `/setup-automated-checks` to `/adlc-setup` (now global),
   `/tlc-spec-lean-plan` to `/adlc-plan` (3.0.0), the workflow
@@ -539,6 +566,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sync-third-party-skills.sh --apply` reported `last_synced set` without
+  writing it when the merge left a conflict inside the frontmatter, which
+  happens whenever upstream bumps `metadata.version`. It now writes the key
+  through the conflict markers, and reports an error for a key it could not
+  write.
 - `code-review-flow` 2.4.2: the counts in the Final Review summary came from
   the report writer, who got them wrong and corrected itself mid-sentence. The
   script now counts them from the verdicts.
@@ -566,11 +598,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   decision with a concrete case.
 
 - `tlc-dev-flow` 2.1.0: a stage whose agent stalls on every attempt, fails its
-- `sync-third-party-skills.sh --apply` reported `last_synced set` without
-  writing it when the merge left a conflict inside the frontmatter, which
-  happens whenever upstream bumps `metadata.version`. It now writes the key
-  through the conflict markers, and reports an error for a key it could not
-  write.
   schema five times or runs out of budget no longer ends the run with an
   error. `agent()` throws in those cases when awaited directly, so the run
   skipped the report, the logbook and `user_actions`; every call now goes

@@ -4,8 +4,8 @@ description: 'Spec-driven feature work that freezes what must be true and frees 
 license: CC-BY-4.0
 metadata:
   author: Tech Leads Club - github.com/tech-leads-club
-  version: "3.3.0"
-  last_synced: "2026-12-05"
+  version: "3.4.0"
+  last_synced: "2026-12-14"
   local_changes: "None."
   source: "https://github.com/tech-leads-club/agent-skills/tree/main/packages/skills-catalog/skills/(development)/tlc-spec-lean"
 ---
