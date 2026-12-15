@@ -1,13 +1,13 @@
 export const meta = {
   name: 'adlc-implement',
-  version: '3.0.0',
+  version: '3.1.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
-    { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md: achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
-    { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e roda os comandos de teste, build e lint do repositório', model: 'opus' },
+    { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md, que abre com o commit revisado (verified_sha): achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
+    { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e, quando commitou código, o fix_pass_sha no review.md, e roda os comandos de teste, build e lint do repositório', model: 'opus' },
     { title: 'PR', detail: 'faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o fluxo encerra', model: 'sonnet' },
     { title: 'Code Review', detail: 'roda o adlc-code-review sobre o PR, com o plano e a issue' },
     { title: 'PR Fixes', detail: 'aplica os achados procedentes do relatório final sob as regras de build da tlc-spec-lean; se a etapa cair, uma leitura do repositório diz o que já entrou', model: 'opus' },
@@ -754,7 +754,8 @@ if (reviewOnDisk) {
       'A suspicion no probe confirmed, a weak test and anything smaller is a note.\n\n' +
       'Do not change the code, do not commit, and do not change the data the running app holds or anything outside the repository but that scratch directory. ' +
       'To reach a state the data does not have, stub the response in the browser or use a throwaway copy of the database, and say which in the review. ' +
-      `Write to ${featureDir}/review.md, and reply with the same: your verdict; \`## Findings\`, each problem a probe confirmed, with the probe, ` +
+      `Write to ${featureDir}/review.md, starting with the line \`verified_sha: <full sha>\` - the output of \`git rev-parse HEAD\` when you began - ` +
+      'and reply with the same: your verdict; `## Findings`, each problem a probe confirmed, with the probe, ' +
       'and each `differs` row; `## Notes`, the rest, one line each.\n\n' +
       'Environment\n' +
       '- Stay in this repository; do not change the workspace root.\n' +
@@ -811,6 +812,8 @@ if (reviewed) {
       'As linhas de `## Notes` ficam sem correção: copie cada uma em notes. ' +
       'Um achado de que você discorda fica como está: registre-o em kept, com o motivo. ' +
       'Escreva a linha `**Fix pass:**`, commite, e deixe a árvore limpa, inclusive do que o navegador do revisor deixou para trás. ' +
+      'A linha `fix_pass_sha`, que a skill grava no review.md quando a passada commitou código, vem depois desse commit: ' +
+      'num repositório que rastreia .specs/, ela vai num commit próprio, que toca só o review.md. ' +
       'Faça só commits locais: o push e o PR são da etapa seguinte. ' +
       TESTE_FOCADO +
       'Depois do último commit: ' +
@@ -965,6 +968,9 @@ if (!finalReport) {
 // passa a dizer que mudança nova fica fora da passada. Esta rodada é do workflow, pedida pelo
 // usuário: as correções seguem as regras de build da skill, e as linhas **Review:** e
 // **Fix pass:** e o review.md ficam como estão.
+// Daqui em diante todo commit vem depois do `fix_pass_sha` do review.md. A skill sugere um hook
+// de PR que recusa código depois desse SHA: ele recusaria todo PR deste workflow. Quem cobre
+// esses commits é o code review, e o Gate confere o HEAD final.
 const headBeforeFixes = head
 phase('PR Fixes')
 

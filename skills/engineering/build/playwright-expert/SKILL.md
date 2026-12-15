@@ -3,7 +3,7 @@ name: playwright-expert
 description: "Use when writing E2E tests with Playwright, setting up test infrastructure, or debugging flaky browser tests. Invoke to write test scripts, create page objects, configure test fixtures, set up reporters, add CI integration, implement API mocking, or perform visual regression testing. Trigger terms: Playwright, E2E test, end-to-end, browser testing, automation, UI testing, visual testing, Page Object Model, test flakiness."
 license: MIT
 metadata:
-  last_synced: "2026-12-01"
+  last_synced: "2026-12-14"
   local_changes: "Replaced the CI/CD Integrate workflow step with Specific Instructions: get a scenario, run steps via Playwright tools, save and run the test until it passes."
   author: https://github.com/Jeffallan
   source: "https://github.com/Jeffallan/claude-skills/tree/main/plugin/skills/playwright-expert"
@@ -14,6 +14,8 @@ metadata:
   role: specialist
   scope: testing
   output-format: code
+  upstream-docs: https://playwright.dev/docs/intro
+  baseline: "Playwright 1.65"
   related-skills: test-master, react-expert, devops-engineer, playwright-recording-processor
 ---
 
@@ -46,6 +48,7 @@ Load detailed guidance based on context:
 
 | Topic | Reference | Load When |
 |-------|-----------|-----------|
+| Official docs | https://playwright.dev/docs/intro | An API or behaviour not covered here; read the docs for the version the project pins |
 | Selectors | `references/selectors-locators.md` | Writing selectors, locator priority |
 | Page Objects | `references/page-object-model.md` | POM patterns, fixtures |
 | API Mocking | `references/api-mocking.md` | Route interception, mocking |

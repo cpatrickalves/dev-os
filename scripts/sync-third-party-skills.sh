@@ -21,7 +21,8 @@
 #
 # Default mode: print a status table, pick skills with upstream changes, and
 # show the upstream diff (base → upstream now) for each, i.e. what --apply
-# would bring in.
+# would bring in. --all picks every one of them and --only NAMES picks by
+# name, both without the picker.
 #
 # --apply: three-way merge per file (ours = local, base, theirs = upstream now):
 #
@@ -45,7 +46,7 @@
 # you to bump it.
 #
 # Then `metadata.last_synced` is set to today (UTC), even when there are
-# conflicts. A skill with uncommitted changes is refused, so
+# conflicts, including one inside the frontmatter. A skill with uncommitted changes is refused, so
 # `git checkout -- <skill dir>` always undoes an apply. Nothing is committed.
 #
 # Downloaded upstream files go to a fresh temp dir and are never executed.
@@ -124,22 +125,30 @@ get_metadata_value() {
 }
 
 # Set `metadata.<key>` (an existing key) in a SKILL.md frontmatter to the
-# quoted value, keeping indentation.
+# quoted value, keeping indentation. Conflict markers left by a merge do not
+# end the metadata block, so the key is set on each side that has it.
+# Returns 1, leaving the file as it was, when the key is not there.
 set_metadata_value() {
     local file=$1 key=$2 value=$3
     local tmp
     tmp="$(mktemp)"
-    awk -v key="$key" -v value="$value" '
+    if ! awk -v key="$key" -v value="$value" '
         NR == 1 && $0 == "---" { fm = 1; print; next }
         fm && $0 == "---" { fm = 0 }
         fm && /^metadata:[[:space:]]*$/ { inmeta = 1; print; next }
+        fm && inmeta && /^(<<<<<<< |=======$|>>>>>>> )/ { print; next }
         fm && inmeta && /^[^[:space:]]/ { inmeta = 0 }
         fm && inmeta && match($0, /^[[:space:]]+/) && index(substr($0, RLENGTH + 1), key ":") == 1 {
             print substr($0, 1, RLENGTH) key ": \"" value "\""
+            found = 1
             next
         }
         { print }
-    ' "$file" > "$tmp"
+        END { exit found ? 0 : 1 }
+    ' "$file" > "$tmp"; then
+        rm -f "$tmp"
+        return 1
+    fi
     cat "$tmp" > "$file"
     rm -f "$tmp"
 }
@@ -500,12 +509,21 @@ apply_one() {
                 (cd "$dir" && find . -type f); } | sed 's|^\./||' | sort -u )
 
     find "$dir" -mindepth 1 -type d -empty -delete
-    set_metadata_value "$dir/SKILL.md" last_synced "$TODAY"
-    print_success "$name: last_synced set to $TODAY"
+    local unset_keys=0
+    if set_metadata_value "$dir/SKILL.md" last_synced "$TODAY"; then
+        print_success "$name: last_synced set to $TODAY"
+    else
+        print_error "$name: metadata.last_synced not found in $rel/SKILL.md; set it to \"$TODAY\" by hand"
+        unset_keys=1
+    fi
     if [[ -n "${UP_MOVED[$i]}" ]]; then
         local src="https://github.com/${UP_OWNER[$i]}/${UP_REPO[$i]}/tree/${UP_REF[$i]}/${UP_MOVED[$i]}"
-        set_metadata_value "$dir/SKILL.md" source "$src"
-        print_success "$name: moved upstream, source set to $src"
+        if set_metadata_value "$dir/SKILL.md" source "$src"; then
+            print_success "$name: moved upstream, source set to $src"
+        else
+            print_error "$name: metadata.source not found in $rel/SKILL.md; set it to \"$src\" by hand"
+            unset_keys=1
+        fi
     fi
 
     local up_version
@@ -514,15 +532,18 @@ apply_one() {
         print_status "  Upstream has no version: bump metadata.version of the local copy"
     elif grep -q '^<<<<<<< local' "$dir/SKILL.md"; then
         print_status "  After resolving the conflict, set metadata.version to upstream's $up_version"
-    else
-        set_metadata_value "$dir/SKILL.md" version "$up_version"
+    elif set_metadata_value "$dir/SKILL.md" version "$up_version"; then
         print_success "$name: version set to upstream's $up_version"
+    else
+        print_error "$name: metadata.version not found in $rel/SKILL.md; set it to upstream's \"$up_version\" by hand"
+        unset_keys=1
     fi
 
     local changes="${SKILL_CHANGES[$i]}"
     if [[ -n "$changes" && "$changes" != "None." ]]; then
         print_status "  Local changes to keep: $changes"
     fi
+    [[ $unset_keys -eq 0 ]]
 }
 
 # -----------------------------------------------------------------------------
@@ -542,6 +563,8 @@ today. Always works on the Dev-OS clone, whatever the current directory.
 Options:
     --apply            Merge upstream changes into the selected skills
     --all              Select every skill with upstream changes (skip the picker)
+    --only NAMES       Select only these names, comma-separated, among the skills
+                       with upstream changes (no picker)
     --verbose          Show detailed progress
     -h, --help         Show this help message
 
@@ -549,6 +572,7 @@ Examples:
     $0
     $0 --all
     $0 --apply
+    $0 --apply --only tlc-spec-lean,unslop
 
 HELP
     exit 0
@@ -568,6 +592,14 @@ parse_arguments() {
             --all)
                 SELECT_ALL="true"
                 shift
+                ;;
+            --only)
+                if [[ $# -lt 2 || -z "$2" ]]; then
+                    print_error "--only needs a comma-separated list of names."
+                    exit 1
+                fi
+                PICKER_ONLY="$2"
+                shift 2
                 ;;
             --verbose)
                 VERBOSE="true"
