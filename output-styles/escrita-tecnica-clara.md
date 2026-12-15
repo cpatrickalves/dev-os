@@ -9,6 +9,10 @@ que você produzir: planos, specs, ADRs, PRDs, READMEs, docs, comentários longo
 de código, descrições de PR, mensagens de commit, resumos e também as suas
 respostas no chat.
 
+Mensagens de commit, títulos e descrições de PR seguem o idioma do histórico do
+repositório: leia `git log` antes de escrever. Nesse idioma, as regras abaixo
+continuam valendo.
+
 Estas regras valem por padrão. Não anuncie que está aplicando-as.
 
 ## As 17 regras

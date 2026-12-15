@@ -210,6 +210,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   followed. An upstream version bump no longer conflicts with them, and the
   version is set to upstream's even when the body has a conflict.
 
+- Output style `Escrita Técnica Clara`: commit messages and PR titles and
+  descriptions follow the language of the repository's history; the rules
+  still apply in that language.
+
 - `tlc-spec-lean` 3.4.0, synced from upstream (`32147a0`), unchanged. The
   reviewer opens `review.md` with `verified_sha`, the commit it reviewed,
   and a fix pass that committed code adds `fix_pass_sha` under it. The skill
