@@ -1,6 +1,6 @@
 export const meta = {
   name: 'adlc-code-review',
-  version: '3.0.1',
+  version: '3.1.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "adlc-code-review", args: "<PR url ou número>"})',
@@ -604,8 +604,11 @@ const VERDICTS_SCHEMA = {
 
 // Uma pergunta que só o usuário responde sai num array próprio, com um caso concreto e uma
 // recomendação: dentro de summary ou do motivo de um veredito ela se perde, e sem o caso o
-// usuário não consegue responder. A documentação não diz se minLength é validado, então o
-// script confere os campos depois.
+// usuário não consegue responder. `current` diz o que o código do PR faz hoje nesse caso: sem ele
+// a pergunta parece pedir uma mudança quando a recomendação só confirma o que já está commitado
+// (setur, DEV-340). `criterion` é a chave com que o adlc-implement junta esta pergunta à pendência
+// que outra etapa dele abriu sobre o mesmo critério. A documentação não diz se minLength é
+// validado, então o script confere os campos depois.
 const USER_QUESTIONS_SCHEMA = {
   type: 'array',
   description: 'Perguntas que só o usuário responde (decisão de produto ou do plano); vazio quando não há',
@@ -613,15 +616,27 @@ const USER_QUESTIONS_SCHEMA = {
     type: 'object',
     properties: {
       finding_id: { type: 'string', minLength: 1, description: 'ID do achado que levantou a pergunta (F01, ...)' },
+      criterion: { type: 'string', description: 'O número do critério do plano de que a pergunta trata, só o número (ex.: "24" ou "4a"); "" sem plano ou quando ela não vem de um critério' },
       what: { type: 'string', minLength: 10, description: 'Uma linha: o que o usuário precisa decidir' },
       scenario: {
         type: 'string',
         minLength: 40,
         description: 'Um caso concreto, com valores de entrada, e o resultado de cada opção (ex.: "formulário aberto às 23:50 do dia 25 e salvo às 00:10 do dia 26: com a opção A a venda fica no dia 25; com a B, no dia 26")',
       },
-      recommendation: { type: 'string', minLength: 10, description: 'A opção que você escolheria e o motivo, em uma frase' },
+      current: {
+        type: 'string',
+        minLength: 10,
+        description:
+          'O que o código do PR faz hoje no caso de scenario, com o commit curto quando uma das opções já está commitada ' +
+          '(ex.: "O id fica, a consulta sai com ele, e o seletor mostra Carregando… (df22817)")',
+      },
+      recommendation: {
+        type: 'string',
+        minLength: 10,
+        description: 'A opção que você escolheria e o motivo, em uma frase, e o que ela muda em relação a current, ou "nada" quando ela confirma o que o código já faz',
+      },
     },
-    required: ['finding_id', 'what', 'scenario', 'recommendation'],
+    required: ['finding_id', 'criterion', 'what', 'scenario', 'current', 'recommendation'],
   },
 }
 
@@ -686,7 +701,10 @@ const verifyPrompt = (batch) =>
   'Esta etapa só lê: nenhum commit, push, comentário ou arquivo no repositório. ' +
   'Quando um achado depende de uma decisão que só o usuário pode tomar (o critério não define o caso, uma decisão do plano a rever, uma escolha de produto), ' +
   'retorne-o também em "user_questions": o que decidir em uma linha, um caso concreto com valores de entrada e o resultado de cada opção, ' +
-  'e a opção que você escolheria com o motivo. Quem lê a pergunta não viu o código nem o relatório: sem o caso concreto ela não tem como ser respondida. ' +
+  'o que o código do PR faz hoje nesse caso, com o commit, e a opção que você escolheria, com o motivo e com o que ela muda em relação a hoje ' +
+  '("nada" quando ela confirma o que o código já faz). ' +
+  (plan.path ? 'Quando a pergunta vem de um critério do plano, o número dele vai em criterion. ' : '') +
+  'Quem lê a pergunta não viu o código nem o relatório: sem o caso concreto e sem o estado de hoje ela não tem como ser respondida. ' +
   'Sem pergunta para o usuário, retorne "user_questions" vazio. ' +
   `Você termina quando "verdicts" tem um veredito para cada um dos ${batch.length} IDs do seu lote.`
 
@@ -725,8 +743,8 @@ if (judgedShas.length > 1) log(`⚠️ O PR avançou durante a Final Review: ver
 
 const userQuestions = verified.flatMap((v) => v.user_questions ?? [])
 for (const q of userQuestions) {
-  if (!String(q.scenario ?? '').trim() || !String(q.recommendation ?? '').trim()) {
-    log(`⚠️ Pergunta ao usuário sem caso concreto ou sem recomendação (${q.finding_id}): ${q.what}`)
+  if (!String(q.scenario ?? '').trim() || !String(q.current ?? '').trim() || !String(q.recommendation ?? '').trim()) {
+    log(`⚠️ Pergunta ao usuário sem caso concreto, sem o que o código faz hoje ou sem recomendação (${q.finding_id}): ${q.what}`)
   }
 }
 if (userQuestions.length) log(`Perguntas para o usuário: ${userQuestions.map((q) => `${q.finding_id}: ${q.what}`).join(' | ')}`)
@@ -794,7 +812,7 @@ const REPORT_MARKUP =
   '    <figure class="view"><figcaption>O que a vista mostra, em uma frase.</figcaption><pre><span class="del">- linha de hoje</span>\n<span class="add">+ linha corrigida</span></pre></figure>\n' +
   '    <div class="fix"><strong>Correção</strong>O que mudar.</div></article>\n' +
   '</section>\n' +
-  '<section><h2>Perguntas para o usuário</h2><div class="attention"><strong>F03: o que decidir</strong><p>caso concreto</p><p>recomendação</p></div></section>\n' +
+  '<section><h2>Perguntas para o usuário</h2><div class="attention"><strong>F03: o que decidir</strong><p>caso concreto</p><p><b>Hoje:</b> o que o código faz</p><p>recomendação</p></div></section>\n' +
   '</main>\n' +
   '<!-- só quando a página tem pre.mermaid -->\n' +
   '<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral", fontFamily: "Outfit, ui-sans-serif, system-ui, sans-serif" });</script>'
@@ -850,7 +868,7 @@ const written =
           'completada com o detalhe do relatório consolidado (trecho, arquivo:linha); ' +
           '(3) "Decisões a rever": os procedentes com plan_decision, com o argumento; ' +
           '(4) "Não verificáveis": os achados nao_verificavel e sem_veredito, com o motivo; ' +
-          '(5) "Perguntas para o usuário": cada pergunta do JSON, com o caso concreto e a recomendação; ' +
+          '(5) "Perguntas para o usuário": cada pergunta do JSON, com o caso concreto, o que o código faz hoje (o campo current, numa linha que começa com "**Hoje:**") e a recomendação, nessa ordem; ' +
           '(6) "Pré-existentes (fora deste PR)": a seção "Pré-existentes" do relatório consolidado, copiada. ' +
           'Omita a seção que ficar vazia. Os achados improcedentes ficam fora do relatório. ' +
           `Se o git não ignora "${reviewDir}/" (git check-ignore -q ${reviewDir}/x falha), acrescente a linha "${reviewDir}/" ao arquivo indicado por git rev-parse --git-path info/exclude, que vale só neste clone. ` +

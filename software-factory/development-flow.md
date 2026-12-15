@@ -239,7 +239,7 @@ Workflow({name: "adlc-implement", args: {plan: "<path absoluto do plan.md>", iss
 
 **Conferência inicial.** Antes de construir, o workflow confere quatro coisas e para se faltar uma: a árvore limpa fora de `.specs/`, a linha `**Approved**`, a linha `**Break the plan:**` e o arquivo `captures/issue.md`.
 
-**Sem perguntas.** Ninguém responde durante o run. Onde a skill mandaria perguntar, o agente segue a fonte que vincula, ou o critério como foi aprovado, e devolve a pergunta como pendência do usuário, com um caso concreto e a opção recomendada.
+**Sem perguntas.** Ninguém responde durante o run. Onde a skill mandaria perguntar, o agente segue a fonte que vincula, ou o critério como foi aprovado, e devolve a pergunta como pendência do usuário, com um caso concreto, o que o código faz hoje nesse caso e a opção recomendada, que diz o que muda em relação a hoje. Quando duas etapas pedem a mesma coisa sobre o mesmo critério do plano ou o mesmo achado, o resumo mostra uma pendência só, com o texto da etapa mais recente e as duas origens.
 
 ```mermaid
 flowchart TD
@@ -271,7 +271,7 @@ A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
 | --- | --- | --- | --- |
 | 1 | Build | opus | A `tlc-spec-lean` constrói o plano fatia por fatia, com um commit por fatia. Só faz commits locais. Se ela recusar o plano, o workflow para. |
 | 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`, que abre com o commit revisado na linha `verified_sha`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
-| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Quando a passada commitou código, o `review.md` ganha a linha `fix_pass_sha` com esse commit. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. Não há segunda revisão. |
+| 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Quando a passada commitou código, o `review.md` ganha a linha `fix_pass_sha` com esse commit. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. A nota que descreve algo que o usuário da aplicação vê ou sofre volta como pendência do usuário, com a origem "Review, nota". Não há segunda revisão. |
 | 4 | PR | sonnet | Faz push, abre o PR com as capturas que o repositório pede e comenta o link na issue. Sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o workflow encerra. |
 | 5 | Code Review | opus | Roda o [`adlc-code-review`](#o-adlc-code-review) com o plano e a issue. |
 | 6 | PR Fixes | opus | Aplica os achados procedentes do relatório final, sob as regras de build da `tlc-spec-lean`. |
@@ -409,7 +409,9 @@ Em 2026-12-06 o bloco foi corrigido nos pontos em que divergia das skills, e naq
 
 Em 2026-12-11 o bloco recebeu os nomes `adlc-*` e o setup feito pela `/adlc-setup`.
 
-Em 2026-12-14 as etapas Review e Fix Pass ganharam as linhas `verified_sha` e `fix_pass_sha` do `review.md`, da `tlc-spec-lean` 3.4.0, e o bloco recebeu as duas frases. Não há pendência de sincronização.
+Em 2026-12-14 as etapas Review e Fix Pass ganharam as linhas `verified_sha` e `fix_pass_sha` do `review.md`, da `tlc-spec-lean` 3.4.0, e o bloco recebeu as duas frases.
+
+Em 2026-12-15 as pendências do usuário ganharam o que o código faz hoje e a junção das repetidas, e a Fix Pass passou a devolver como pendência a nota de efeito visível ao usuário da aplicação. O bloco ainda não recebeu essas frases: é a pendência de sincronização.
 
 Fora do bloco, a página mantém os nomes antigos de propósito: nas versões anteriores do fluxo, no diário e na seção de prompts.
 
@@ -427,8 +429,8 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
 | `matt-code-review` | 1.2.0 |
-| `adlc-implement` | 3.1.0 |
-| `adlc-code-review` | 3.0.1 |
+| `adlc-implement` | 3.2.0 |
+| `adlc-code-review` | 3.1.0 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
 | `tlc-prd` (upstream) | 1.0.0 |

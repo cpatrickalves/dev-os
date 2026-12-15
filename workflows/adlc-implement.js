@@ -1,13 +1,13 @@
 export const meta = {
   name: 'adlc-implement',
-  version: '3.1.0',
+  version: '3.2.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
     { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
     { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md, que abre com o commit revisado (verified_sha): achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
-    { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e, quando commitou código, o fix_pass_sha no review.md, e roda os comandos de teste, build e lint do repositório', model: 'opus' },
+    { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e, quando commitou código, o fix_pass_sha no review.md, roda os comandos de teste, build e lint do repositório e devolve como pendência do usuário cada nota do revisor que descreve algo que o usuário da aplicação vê ou sofre', model: 'opus' },
     { title: 'PR', detail: 'faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o fluxo encerra', model: 'sonnet' },
     { title: 'Code Review', detail: 'roda o adlc-code-review sobre o PR, com o plano e a issue' },
     { title: 'PR Fixes', detail: 'aplica os achados procedentes do relatório final sob as regras de build da tlc-spec-lean; se a etapa cair, uma leitura do repositório diz o que já entrou', model: 'opus' },
@@ -89,44 +89,96 @@ const fresh = async (prompt, opts) => {
 // podem fazer) ou action (algo a executar à mão).
 // local: a pendência é da mecânica deste run nesta máquina (retomar o run, o relatório que não foi
 // gravado). Ela fica fora do comentário do PR, que outras pessoas leem.
+// current: o que o código faz hoje no caso de scenario. Sem ele, o usuário não sabe se a opção
+// recomendada muda o comportamento ou só confirma o que já está commitado (setur, DEV-340).
+// keys: o que a pendência resolve, `criterio:<n>` para um critério do plano e
+// `achado:<relatório>:<id>` para um achado. Duas etapas pedem a mesma coisa com textos diferentes
+// (setur, DEV-364: o Build e a PR Fixes, sobre o critério 24), e só a chave mostra que é uma só.
 const userActions = []
-const needUser = (kind, source, what, { scenario = '', recommendation = '', local = false } = {}) => {
+// A etapa que escreveu o texto atual de cada pendência.
+const lastStage = new Map()
+const needUser = (kind, source, what, { scenario = '', current = '', recommendation = '', local = false, keys = [], stage = source } = {}) => {
+  // Duas pendências da mesma etapa com a mesma chave são duas perguntas do mesmo agente, e ficam as duas.
+  const same = keys.length ? userActions.find(a => lastStage.get(a) !== stage && keys.some(k => a.keys.includes(k))) : null
+  if (same) {
+    // Fica o texto da etapa mais recente, que conhece o estado mais novo (o PR já aberto, a
+    // correção já feita). O `what` anterior fica em earlier: se era outra pergunta sobre o mesmo
+    // critério, o usuário ainda a vê.
+    if (same.what !== what) same.earlier.push(`${lastStage.get(same)}: ${same.what}`)
+    Object.assign(same, { kind, what, scenario, current, recommendation, source: `${same.source}; ${source}`, keys: [...new Set([...same.keys, ...keys])] })
+    lastStage.set(same, stage)
+    return
+  }
   if (userActions.some(a => a.kind === kind && a.what === what)) return
-  userActions.push({ kind, what, scenario, recommendation, source, local })
+  const action = { kind, what, scenario, current, recommendation, source, local, keys, earlier: [] }
+  lastStage.set(action, stage)
+  userActions.push(action)
+}
+// Só o número do critério vira chave ("24", "4a", "critério 24"): "S1" é uma fatia, e um texto
+// livre juntaria pendências que não são a mesma.
+const criterionKey = value => {
+  const m = /^\s*(?:crit[ée]rio\s*)?#?(\d+[a-z]?)\s*$/i.exec(String(value ?? ''))
+  return m ? `criterio:${m[1].toLowerCase()}` : ''
+}
+// `report` é o relatório que numera o achado: a Final Review e a PR Fixes falam do mesmo F02.
+const findingKey = (report, id) => {
+  const norm = String(id ?? '').trim().toUpperCase().replace(/^([A-Z]+)0+(\d)/, '$1$2')
+  return norm ? `achado:${report}:${norm}` : ''
 }
 // Os itens que um agente devolveu. A documentação não diz se minLength é validado no schema,
-// então o caso concreto é conferido aqui.
-const needUserItems = (kind, source, items) => {
+// então o caso concreto e o estado atual são conferidos aqui.
+const needUserItems = (kind, source, items, { report = source, stage = source } = {}) => {
   for (const item of items ?? []) {
     const from = item.finding_id ? `${source}, ${item.finding_id}` : source
     if (!String(item.scenario ?? '').trim()) log(`⚠️ Pendência do usuário sem caso concreto (${from}): ${item.what}`)
-    needUser(kind, from, item.what, { scenario: item.scenario, recommendation: item.recommendation })
+    if (!String(item.current ?? '').trim()) log(`⚠️ Pendência do usuário sem o que o código faz hoje (${from}): ${item.what}`)
+    needUser(kind, from, item.what, {
+      scenario: item.scenario,
+      current: item.current,
+      recommendation: item.recommendation,
+      keys: [criterionKey(item.criterion), findingKey(report, item.finding_id)].filter(Boolean),
+      stage,
+    })
   }
 }
-const USER_ITEMS_SCHEMA = {
+const userItemsSchema = (description = 'O que só o usuário pode decidir ou julgar; vazio quando não há') => ({
   type: 'array',
-  description: 'O que só o usuário pode decidir ou julgar; vazio quando não há',
+  description,
   items: {
     type: 'object',
     properties: {
       finding_id: { type: 'string', description: 'ID do achado de origem (ex.: "F03"), ou ""' },
+      criterion: { type: 'string', description: 'O número do critério do plano que a pendência resolve, só o número (ex.: "24" ou "4a"); "" quando ela não vem de um critério' },
       what: { type: 'string', minLength: 10, description: 'Uma linha: o que o usuário precisa decidir ou julgar' },
       scenario: {
         type: 'string',
         minLength: 40,
         description: 'Um caso concreto, com valores de entrada, e o resultado de cada opção (ex.: "formulário aberto às 23:50 do dia 25 e salvo às 00:10 do dia 26: com a opção A a venda fica no dia 25; com a B, no dia 26")',
       },
-      recommendation: { type: 'string', minLength: 10, description: 'A opção que você escolheria e o motivo, em uma frase' },
+      current: {
+        type: 'string',
+        minLength: 10,
+        description:
+          'O que o código faz hoje no caso de scenario, com o commit curto quando uma das opções já está commitada ' +
+          '(ex.: "O id fica, a consulta sai com ele, e o seletor mostra Carregando… (df22817)"); "Nada construído para este caso" quando ainda não há código para ele',
+      },
+      recommendation: {
+        type: 'string',
+        minLength: 10,
+        description: 'A opção que você escolheria e o motivo, em uma frase, e o que ela muda em relação a current, ou "nada" quando ela confirma o que o código já faz',
+      },
     },
-    required: ['what', 'scenario', 'recommendation'],
+    required: ['criterion', 'what', 'scenario', 'current', 'recommendation'],
   },
-}
+})
+const USER_ITEMS_SCHEMA = userItemsSchema()
 // A skill manda perguntar ao usuário em três pontos do build e da fix pass. Aqui ninguém responde.
 const SEM_USUARIO =
   'Não há usuário neste run para responder perguntas. Onde a skill manda perguntar ou parar (um critério que discorda da fonte, ' +
   'um teste ou critério que parece errado, uma diferença contra uma captura que vincula cuja correção pede uma decisão), não decida por ele: ' +
   'siga a fonte que vincula quando houver uma e, sem ela, o critério como foi aprovado; faça o resto; e devolva a pergunta em needs_user, ' +
-  'com o que decidir em uma linha, um caso concreto com o resultado de cada opção e a opção que você escolheria. Quem lê a pergunta não viu o código. ' +
+  'com o que decidir em uma linha, um caso concreto com o resultado de cada opção, o que o código faz hoje nesse caso e a opção que você escolheria, ' +
+  'com o que ela muda em relação a hoje. Quando a pergunta vem de um critério do plano, o número dele vai em criterion. Quem lê a pergunta não viu o código. ' +
   'Sem pergunta, needs_user fica vazio. '
 
 // ── As linhas do plano ──────────────────────────────────────────────────────
@@ -202,8 +254,10 @@ const actionLines = actions =>
   actions.flatMap((a, i) => [
     `${i + 1}. **${KIND_LABEL[a.kind] ?? a.kind}:** ${a.what}`,
     ...(a.scenario ? [`   - **Caso:** ${a.scenario}`] : []),
+    ...(a.current ? [`   - **Hoje:** ${a.current}`] : []),
     ...(a.recommendation ? [`   - **Recomendação:** ${a.recommendation}`] : []),
     `   - **Origem:** ${a.source}`,
+    ...(a.earlier?.length ? [`   - **Texto das etapas anteriores:** ${a.earlier.join(' | ')}`] : []),
   ])
 const gateLine = gate =>
   !gate ? 'não rodou' : gate.ok ? `verde em ${gate.head || 'HEAD não informado'}` : `vermelho em ${gate.head || 'HEAD não informado'}: ${gate.problems.join('; ')}`
@@ -230,6 +284,9 @@ const sharedSections = d => [
         '',
         'Notas do revisor, que a fix pass não corrige:',
         ...bullets(d.fix.notes, 'nenhuma'),
+        ...(d.fix.behavior_notes?.length
+          ? ['', `${d.fix.behavior_notes.length} dela(s) descreve(m) algo que o usuário da aplicação vê ou sofre e está(ão) em "O que depende de você", com a origem "Review, nota".`]
+          : []),
       ]
     : ['', '- A fix pass não rodou ou não concluiu.']),
   '',
@@ -810,6 +867,11 @@ if (reviewed) {
       'A passada corrige os itens de `## Findings`. A sonda de cada achado vira um teste no repositório: a sonda ficou fora dele, numa pasta do revisor, ' +
       'então escreva o teste a partir da entrada e do retorno que o review.md registra. ' +
       'As linhas de `## Notes` ficam sem correção: copie cada uma em notes. ' +
+      'Depois classifique cada nota. Ela é de comportamento quando descreve algo que o usuário da aplicação vê ou sofre: uma mensagem que não aparece, um dado errado, uma tela que pisca. ' +
+      'Nota de estilo, de leitura do código, de layout que o plano não fixa ou de teste fraco não é de comportamento. ' +
+      'Cada nota de comportamento vai também em behavior_notes, sem correção e sem sonda nova: o que julgar em uma linha, um caso concreto com o que o usuário da aplicação vê, ' +
+      'o que o código faz hoje nesse caso, pelo que você leu, e a opção que você escolheria entre corrigir agora, abrir uma issue ou aceitar. ' +
+      'Quem lê a pendência não viu o código nem o review.md. Sem nota de comportamento, behavior_notes fica vazio. ' +
       'Um achado de que você discorda fica como está: registre-o em kept, com o motivo. ' +
       'Escreva a linha `**Fix pass:**`, commite, e deixe a árvore limpa, inclusive do que o navegador do revisor deixou para trás. ' +
       'A linha `fix_pass_sha`, que a skill grava no review.md quando a passada commitou código, vem depois desse commit: ' +
@@ -834,6 +896,7 @@ if (reviewed) {
           fixed: { type: 'array', items: { type: 'string' }, description: 'Cada achado corrigido e o que mudou, ou vazio' },
           kept: { type: 'array', items: { type: 'string' }, description: 'Cada achado que ficou como está e o motivo, ou vazio' },
           notes: { type: 'array', items: { type: 'string' }, description: 'Cada linha de `## Notes` do review.md, copiada como está, ou vazio' },
+          behavior_notes: userItemsSchema('Uma pendência por linha de `## Notes` que descreve algo que o usuário da aplicação vê ou sofre; vazio quando não há'),
           needs_user: USER_ITEMS_SCHEMA,
           fix_pass_line: { type: 'string', description: 'A linha `**Fix pass:**` do plano, copiada como está' },
           commands: COMMAND_RESULTS_SCHEMA,
@@ -841,14 +904,18 @@ if (reviewed) {
           head: { type: 'string', description: 'SHA curto do HEAD final' },
           summary: { type: 'string', description: 'Resumo curto da fix pass' },
         },
-        required: ['fixed', 'kept', 'notes', 'needs_user', 'fix_pass_line', 'commands', 'screenshots', 'head', 'summary'],
+        required: ['fixed', 'kept', 'notes', 'behavior_notes', 'needs_user', 'fix_pass_line', 'commands', 'screenshots', 'head', 'summary'],
       },
     },
   )
   if (fix) {
-    needUserItems('decision', 'Fix Pass', fix.needs_user)
+    needUserItems('decision', 'Fix Pass', fix.needs_user, { report: 'review' })
+    // Uma nota é uma suspeita que nenhuma sonda confirmou, e nenhuma etapa seguinte decide sobre
+    // ela. A que descreve um defeito visível ao usuário da aplicação chega a ele como julgamento:
+    // sem isso o PR vai para a base com o defeito, sem correção e sem pergunta (setur, DEV-340).
+    needUserItems('judgement', 'Review, nota', fix.behavior_notes, { report: 'review', stage: 'Fix Pass' })
     head = fix.head
-    log(`Fix pass em ${fix.head}: ${fix.fixed.length} corrigido(s), ${fix.kept.length} mantido(s), ${fix.notes.length} nota(s) do revisor`)
+    log(`Fix pass em ${fix.head}: ${fix.fixed.length} corrigido(s), ${fix.kept.length} mantido(s), ${fix.notes.length} nota(s) do revisor, ${fix.behavior_notes?.length ?? 0} de comportamento`)
   } else {
     log(`⚠️ A etapa Fix Pass não concluiu (${why('fix-pass')}). O PR sai como draft.`)
   }
@@ -952,7 +1019,7 @@ if (!codeReview) {
 }
 const finalReport = codeReview.final_review?.markdown_path
 const reviewQuestions = codeReview.user_questions ?? []
-needUserItems('decision', 'Code Review (Final Review)', reviewQuestions)
+needUserItems('decision', 'Code Review (Final Review)', reviewQuestions, { report: 'code-review' })
 // Sem a Final Review, ninguém verificou os achados contra o código antes da PR Fixes.
 if (!finalReport) {
   needUser(
@@ -994,7 +1061,9 @@ const fixes = await run(
     'Um achado que contradiz uma decisão do plano, ou que pede uma decisão de produto, não é aplicado: registre-o entre os rejeitados. ' +
     'Na dúvida entre correção e decisão de produto, não aplique. ' +
     'Cada item que você deixou de aplicar porque depende de uma decisão do usuário vai também em user_decisions: o que decidir em uma linha, ' +
-    'um caso concreto com valores de entrada e o resultado de cada opção, e a opção que você escolheria com o motivo. ' +
+    'um caso concreto com valores de entrada e o resultado de cada opção, o que o código faz hoje nesse caso, com o commit, ' +
+    'e a opção que você escolheria com o motivo e com o que ela muda em relação a hoje. ' +
+    'Quando a decisão vem de um critério do plano, o número dele vai em criterion. ' +
     'Quem lê a pergunta não viu o código nem o relatório. ' +
     (reviewQuestions.length ? `A Final Review já levantou as perguntas de ${reviewQuestions.map(q => q.finding_id).join(', ')}: não as repita em user_decisions. ` : '') +
     'Sem decisão para o usuário, user_decisions fica vazio. ' +
@@ -1057,7 +1126,7 @@ if (!fixes) {
   needUser('action', 'PR Fixes', `Aplicar no PR as correções do code review que ainda faltam (${source}): a etapa PR Fixes não concluiu (${why('pr-fixes')}).${landed}`)
   if (fixState?.head) head = fixState.head
 } else {
-  needUserItems('decision', 'PR Fixes', fixes.user_decisions)
+  needUserItems('decision', 'PR Fixes', fixes.user_decisions, { report: 'code-review' })
   head = fixes.head
   log(`PR Fixes em ${fixes.head}: ${fixes.applied.length} aplicada(s), ${fixes.rejected.length} não aplicada(s)`)
 }

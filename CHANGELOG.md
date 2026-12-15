@@ -236,6 +236,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the two sub-agents lost the 400-word limit.
 - `adlc-code-review` 3.0.1 no longer tells the two `matt-code-review` parts
   that the 400-word limit does not apply to them: the skill dropped it.
+- `adlc-implement` 3.2.0 changes what a user pending item carries and when
+  one is opened. Each item an agent returns says what the code does today in
+  its scenario (`current`, shown as `**Hoje:**` between the case and the
+  recommendation), and the recommendation says what it changes from there.
+  Two stages that ask for the same thing become one item: the key is the
+  plan criterion (`criterion`) or the finding of the same report, the text of
+  the later stage stays, `source` lists both origins, and the earlier `what`
+  is kept under it. Two items of one stage are never merged. The fix pass
+  classifies each reviewer note and returns the ones that describe something
+  the application's user sees or suffers as `judgement` items, with the
+  origin "Review, nota"; it still fixes no note.
+- `adlc-code-review` 3.1.0: each `user_questions` entry carries `current`
+  and `criterion`, and the final report shows what the code does today
+  between the case and the recommendation.
 - `playwright-expert`, synced from upstream (`8c285cb`), still 1.1.0 as
   upstream: the frontmatter names the official docs and the Playwright
   version the skill was written against, and the reference table points at
