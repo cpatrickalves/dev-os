@@ -205,6 +205,7 @@ flowchart TD
 2. **Planeja com a `tlc-spec-lean`.**
    - Grava a issue, os comentários e os trechos relevantes das issues ligadas em `.specs/features/<feature>/captures/issue.md`, antes da primeira pergunta. O revisor do workflow roda sem esta conversa e lê o pedido desse arquivo.
    - Pergunta toda decisão de produto, com recomendação, antes de apresentar o plano. Um comentário ou uma issue ligada que contradiz a descrição vira pergunta.
+   - Escreve em `## Human tasks`, e não como critério, o que só uma pessoa consegue cumprir: uma tela com login de um serviço de fora, uma aprovação, um resultado que só existe com o PR aberto. Cada tarefa é uma linha com o dono, o momento e onde o resultado fica. Um plano sem tarefa desse tipo não tem a seção.
    - Sempre escreve o `plan.md`, inclusive para a mudança pequena que a `tlc-spec-lean` sozinha construiria sem plano, porque o workflow só aceita um `plan.md`.
    - Quando o plano escreve em sistema de terceiros ou tem decisão difícil de desfazer, um sub-agente novo tenta quebrá-lo antes de o plano ser apresentado: procura como ele causaria dano se fosse construído como está. É uma rodada só, e o resultado fica na linha `**Break the plan:**`. Sem esses dois casos, a linha registra `not owed`.
    - Roda `validate_plan.py` antes de apresentar.
@@ -279,7 +280,7 @@ A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
 | 8 | Gate | sonnet | No HEAD final, confere a árvore limpa, os comandos de teste, build e lint pelo código de saída (com o atalho do `AGENTS.md`, quando há um), as linhas do plano e o `review.md`. Com o gate vermelho, faz um reparo e roda de novo. |
 | 9 | Logbook | sonnet | Roda em qualquer saída do fluxo. Comenta no PR o resumo do run com o que depende do usuário, grava o relatório em `.claude/runs/` e registra o run com a skill `logbook`. Quando o run termina verde, move a issue para In Review. Quando não termina verde, converte o PR em draft. |
 
-A feature está pronta quando o gate fica verde no HEAD final. O que só a pessoa pode decidir vem no comentário de fechamento do PR. Se uma dessas decisões for grande, planeje de novo com a `/adlc-plan`.
+A feature está pronta quando o gate fica verde no HEAD final. O que só a pessoa pode decidir vem no comentário de fechamento do PR. As tarefas de `## Human tasks` do plano entram nessa lista antes do build, e o build e as revisões as deixam por fazer. Se uma dessas decisões for grande, planeje de novo com a `/adlc-plan`.
 
 Quando uma etapa cai, o relatório traz o comando para retomar o run na mesma sessão com `resumeFromRunId`: as etapas concluídas voltam do cache e o run continua da que falhou.
 
@@ -411,7 +412,7 @@ Em 2026-12-11 o bloco recebeu os nomes `adlc-*` e o setup feito pela `/adlc-setu
 
 Em 2026-12-14 as etapas Review e Fix Pass ganharam as linhas `verified_sha` e `fix_pass_sha` do `review.md`, da `tlc-spec-lean` 3.4.0, e o bloco recebeu as duas frases.
 
-Em 2026-12-15 as pendências do usuário ganharam o que o código faz hoje e a junção das repetidas, e a Fix Pass passou a devolver como pendência a nota de efeito visível ao usuário da aplicação. O bloco ainda não recebeu essas frases: é a pendência de sincronização.
+Em 2026-12-15 as pendências do usuário ganharam o que o código faz hoje e a junção das repetidas, e a Fix Pass passou a devolver como pendência a nota de efeito visível ao usuário da aplicação. No mesmo dia, a `/adlc-plan` passou a escrever a seção `## Human tasks`, e o `adlc-implement` a listar essas tarefas como pendências do usuário. O bloco ainda não recebeu essas frases: é a pendência de sincronização.
 
 Fora do bloco, a página mantém os nomes antigos de propósito: nas versões anteriores do fluxo, no diário e na seção de prompts.
 
@@ -420,8 +421,8 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | Item | Versão |
 | --- | --- |
 | `tlc-spec-lean` | 3.4.0 |
-| `adlc-plan` | 3.0.0 |
-| `tlc-plan-view` | 1.3.1 |
+| `adlc-plan` | 3.1.0 |
+| `tlc-plan-view` | 1.4.0 |
 | `grill-with-ui` | 1.4.0 |
 | `adlc-setup` | 2.0.3 |
 | `adlc-setup-agent-docs` | 1.1.0 |
@@ -429,8 +430,8 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
 | `matt-code-review` | 1.2.0 |
-| `adlc-implement` | 3.2.0 |
-| `adlc-code-review` | 3.1.0 |
+| `adlc-implement` | 3.3.0 |
+| `adlc-code-review` | 3.2.0 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
 | `tlc-prd` (upstream) | 1.0.0 |

@@ -4,7 +4,7 @@ description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a g
 argument-hint: "<issue id or URL> [base branch]"
 disable-model-invocation: true
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
 ---
 
 # ADLC: plan an issue
@@ -31,7 +31,7 @@ Done when every linked issue is read, or named to the user as unreachable.
 
 ## 2. Plan with tlc-spec-lean
 
-Invoke the tlc-spec-lean skill and follow its Plan phase until the plan is presented. Four
+Invoke the tlc-spec-lean skill and follow its Plan phase until the plan is presented. Five
 things differ here:
 
 - **`captures/issue.md` carries the issue**, saved before the first question. The workflow's
@@ -48,6 +48,20 @@ things differ here:
   workflow takes only a `plan.md`.
 - **A comment or a linked issue that contradicts the description is a gray area**: ask which one
   holds.
+- **What only a person can close is a human task**, written in `## Human tasks`, between
+  `## Criteria` and `## Out of scope`, and never as a criterion. The workflow's builder and
+  reviewers work in the repository with no login to an outside service: a criterion that waits on
+  a screen behind such a login, on an approval, or on a result that exists only once the PR is
+  open gets a finding at every review that nobody can fix. Each task is one line with its owner,
+  the moment and where the result goes:
+  `- **<owner>**, <moment>: <what they look at or decide, and where they record it>`, as in
+  `- **PR author**, after the PR is open: reads how "Files changed" renders the images and writes it in docs/guide.md`.
+  The workflow hands these lines to the user as pending actions from the start of the run. A
+  sentence of the request that lands on a human task has landed. A reply of the user that a task
+  carries reaches `## Answers` through an `Assumptions` row that names the task, since
+  `validate_plan.py` accepts no `Human tasks` there. A plan with no such task has no section.
+  Done when a test or a probe run in the repository can close every criterion left in
+  `## Criteria`.
 
 ## 3. Grill or approve
 

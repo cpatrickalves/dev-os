@@ -2,7 +2,7 @@
 name: tlc-plan-view
 description: 'Turns a plan.md written by tlc-spec-lean into one review page (a Claude artifact, or a local HTML file when artifacts are unavailable) that keeps every criterion, door and assumption literal and puts a plain-language explanation box, cross-links, diagrams and the pending decisions around them, plus a "copy feedback" button. Use when the user says "tlc-plan-view", "show me the plan", "make the plan easier to read", "explain this plan.md", "I do not understand this plan", "página de revisão do plano", "mostre o plano", "me ajude a revisar o plano" or points at a .specs/features/<feature>/plan.md to review. Do NOT use to write, change or implement a plan (that is tlc-spec-lean), for plans in other formats (use html-plan), or for an interactive grilling session (grill-with-ui).'
 metadata:
-  version: "1.3.1"
+  version: "1.4.0"
 ---
 
 # TLC Plan View
@@ -17,8 +17,8 @@ be built, not a paraphrase of it.
 
 1. **Literal first, explanation beside it.** Every criterion (with its examples), every Landing
    door, every Assumptions row and, when the plan has them, every Must never and External behavior
-   row, every Answers reply and the `**Break the plan:**` line appear exactly as written in the
-   plan, followed by an explanation box. `scripts/build.mjs` fails the page when any literal is
+   row, every Answers reply, every Human tasks line and the `**Break the plan:**` line appear
+   exactly as written in the plan, followed by an explanation box. `scripts/build.mjs` fails the page when any literal is
    missing or changed.
 2. **The explanation adds no facts.** Say only what the plan says, or what you read in the code
    or the project's glossary. Wrap anything you inferred in `<span class="inferred">`. A wrong
@@ -80,6 +80,8 @@ label above the title. Under the title goes the purpose line from `references/se
 4. **Must never, External behavior**: one item per row, each linked to the criterion or the door
    it names. Then the `**Break the plan:**` line as one item, under its own `<h3>`.
 5. **Criteria**: one item per criterion, grouped by story (`<h3>` with the story title, literal).
+   Then **Human tasks**, the section `/adlc-plan` writes for what only a person can close, under
+   its own `<h3>`: one item per task.
 6. **Shape, Surface, Landing**: the path with one item per step, the plan's own diagrams, Changes
    underneath, the interface, then one item per door.
 7. **Out of scope, Answers, Differences from the source, Sources**: the tables and the list
@@ -136,7 +138,7 @@ is. Explanation boxes start closed, with a button in the header to open them all
 the one they need.
 
 IDs: `c-<n>` criteria, `step-<n>` Shape steps, `door-<n>` doors, `never-<n>` Must never rows,
-`ext-<n>` External behavior rows, `a-<n>` attention points, `d-<id>` decisions. `data-ref` names the box in the feedback, so make it readable ("Critério 7",
+`ext-<n>` External behavior rows, `task-<n>` Human tasks lines, `a-<n>` attention points, `d-<id>` decisions. `data-ref` names the box in the feedback, so make it readable ("Critério 7",
 "Door 2"). A box without `data-ref` gets no note field.
 
 ## Diagrams

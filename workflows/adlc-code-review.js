@@ -1,6 +1,6 @@
 export const meta = {
   name: 'adlc-code-review',
-  version: '3.1.0',
+  version: '3.2.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "adlc-code-review", args: "<PR url ou número>"})',
@@ -227,12 +227,15 @@ const issueContext = pr.issue_path
 // Num plano da tlc-spec-lean, o contrato não é só o corpo do plan.md: a linha
 // **Settled mid-build:** do próprio plano guarda o que o usuário decidiu durante o build, e as
 // decisões AD-NNN ficam em .specs/STATE.md. Sem eles, o revisor reporta como divergência o
-// que o usuário já mudou, e a Final Review confirma. O trecho só entra para um plano
+// que o usuário já mudou, e a Final Review confirma. A seção Human tasks, que a /adlc-plan
+// escreve, guarda o que só uma pessoa cumpre: sem a frase, o revisor reporta a tarefa como
+// critério não implementado, e ninguém consegue corrigir (setur, DEV-364). O trecho só entra para um plano
 // em .../features/<feature>/plan.md; um plano qualquer passado em args segue como antes.
 const tlcPlan = plan.path.match(/^(.*)\/features\/[^/]+\/plan\.md$/)
 const tlcContext = tlcPlan
   ? 'A linha "**Settled mid-build:**" do plano traz o que o usuário decidiu durante o build: quando contradiz o resto do plano, vale ela. ' +
-    `Leia também, se existir, "${tlcPlan[1]}/STATE.md": as decisões AD-NNN que o plano cita. `
+    `Leia também, se existir, "${tlcPlan[1]}/STATE.md": as decisões AD-NNN que o plano cita. ` +
+    'A seção Human tasks, quando o plano tem uma, lista o que uma pessoa faz à mão, fora do PR: uma tarefa dali ainda por fazer é esperada, e não é achado. '
   : ''
 
 const planContext = plan.path

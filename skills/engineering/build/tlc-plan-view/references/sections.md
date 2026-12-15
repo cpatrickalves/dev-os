@@ -10,6 +10,7 @@ plan's language), and what the explanation boxes in that section owe the reader.
 | External behavior | O comportamento de terceiros em que o plano se apoia, e como cada um foi verificado. | The third-party behavior the plan relies on, and how each one was verified. |
 | `**Break the plan:**` | O que um agente novo encontrou ao tentar quebrar o plano antes de você ler, e o que mudou por causa disso. | What a fresh agent found when it tried to break the plan before you read it, and what changed because of it. |
 | Criteria | O que o sistema precisa fazer, em critérios testáveis. Cada critério vira um teste quando o plano é construído. | What the system must do, as testable criteria. Each one becomes a test when the plan is built. |
+| Human tasks | O que só uma pessoa consegue cumprir, com o dono e o momento de cada tarefa. O build e as revisões deixam essas tarefas por fazer. | What only a person can close, with the owner and the moment of each task. The build and the reviews leave these tasks undone. |
 | Shape | O caminho que a mudança percorre no código e o que ela altera no que já existe. | The path the change takes through the code and what it changes in what already exists. |
 | Changes underneath | O que já existe e muda de comportamento: termos do domínio, dados gravados e quem lê esses dados. | What already exists and changes: domain terms, stored data and who reads that data. |
 | Surface | As interfaces externas que mudam: rotas, entradas, saídas e quem pode chamar. | The external interfaces that change: routes, inputs, outputs and who may call them. |
@@ -26,6 +27,10 @@ plan's language), and what the explanation boxes in that section owe the reader.
 the EARS pattern only when it changes the meaning (`WHILE` is a state that must hold, `IF` is an
 error path). Walk one example through the rule when the criterion has examples; when it has none
 and the rule is abstract, give one and mark it inferred. Link the Shape step that implements it.
+
+**Human task.** Say why no agent can close it (the login, the approval or the open PR it waits
+on) and what stays unfinished until its owner does it. Say what a reviewer should check: whether
+the owner and the moment are right, and whether a criterion above waits on a person too.
 
 **Shape step.** Say what the module does today (from the plan's own words) and what this change
 adds to it. `(exists)`, `(new)` and `(door N)` are markers of the plan; explain them once, in the

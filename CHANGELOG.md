@@ -204,6 +204,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `/adlc-plan` 3.1.0 writes what only a person can close in a new section of
+  the plan, `## Human tasks`, between `## Criteria` and `## Out of scope`,
+  one line per task with its owner, the moment and where the result goes. A
+  screen behind the login of an outside service, an approval or a result
+  that exists only once the PR is open is no longer an EARS criterion: no
+  agent of the build or of a review can close one, and each review returned
+  a finding nobody could fix. A plan with no such task has no section, and
+  `validate_plan.py` accepts the section as it is.
+- `adlc-implement` 3.3.0 reads `## Human tasks` in its first step and opens
+  one `action` item per task, with the origin "Plano, Human tasks", before
+  the build, so the tasks are in the summary however the run ends. When the
+  plan has tasks, the build, the fix pass and PR Fixes are told to leave
+  them undone and out of the items they return, and the reviewer's prompt
+  gains one sentence: a task still undone is neither a finding nor a note.
+- `adlc-code-review` 3.2.0: with a `tlc-spec-lean` plan, the reviewers are
+  told that a task of `## Human tasks` still undone is not a finding.
+- `tlc-plan-view` 1.4.0 shows `## Human tasks` after the criteria, one item
+  per task, and `build.mjs` checks each line as a literal.
 - `create-update-user-manual` 1.2.0: the update flow compares the project's
   copy of `audit_manual.mjs` with the skill's before running the audit, so a
   fix made in the skill reaches a project that already copied the script.

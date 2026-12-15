@@ -2,8 +2,8 @@
 // Builds the tlc-plan-view page: wraps the body the agent wrote in the fixed skeleton, embeds the
 // fonts, stamps the plan's date and hash, then proves two things before the page is shown:
 //   1. every literal of the plan (criteria and their examples, Landing, Assumptions, and, when the
-//      plan has them, Must never, External behavior, Answers and the `**Break the plan:**` line; the
-//      plan's own mermaid diagrams) appears in the page's visible text, unchanged;
+//      plan has them, Must never, External behavior, Answers, Human tasks and the
+//      `**Break the plan:**` line; the plan's own mermaid diagrams) appears in the page's visible text, unchanged;
 //   2. the only resource the page loads from the network is Mermaid.
 // Usage: node build.mjs <plan.md> <body.html> <out.html> [--lang pt|en]
 // Exit 0: page written and verified. Exit 1: page written, verification failed (fix the body and
@@ -96,6 +96,8 @@ export function literals(md) {
   out.push(...tableLiterals(s["Must never"] || "", "Must never"));
   out.push(...tableLiterals(s["External behavior"] || s["External behaviour"] || "", "External behavior"));
   out.push(...bulletLiterals(s.Answers || "", "Answers"));
+  // What /adlc-plan adds: the tasks only a person can close.
+  out.push(...bulletLiterals(s["Human tasks"] || "", "Human tasks"));
   const broken = /^\*\*Break the plan:\*\*\s*(.+)$/m.exec(md);
   if (broken) out.push({ where: "Break the plan", text: broken[1] });
   out.push(...mermaidBlocks(md));

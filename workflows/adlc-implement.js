@@ -1,11 +1,11 @@
 export const meta = {
   name: 'adlc-implement',
-  version: '3.2.0',
+  version: '3.3.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
   phases: [
-    { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
+    { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; cada tarefa de `## Human tasks` do plano entra como pendência do usuário; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
     { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md, que abre com o commit revisado (verified_sha): achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
     { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e, quando commitou código, o fix_pass_sha no review.md, roda os comandos de teste, build e lint do repositório e devolve como pendência do usuário cada nota do revisor que descreve algo que o usuário da aplicação vê ou sofre', model: 'opus' },
     { title: 'PR', detail: 'faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o fluxo encerra', model: 'sonnet' },
@@ -141,6 +141,12 @@ const needUserItems = (kind, source, items, { report = source, stage = source } 
     })
   }
 }
+// Os itens de `## Human tasks` como o agente os copiou: sem o marcador da lista, e sem a linha
+// `None - <motivo>` de uma seção que existe e não tem tarefa.
+const humanTaskLines = items =>
+  (items ?? [])
+    .map(item => String(item ?? '').replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim())
+    .filter(item => item && !/^(none|nenhuma)\b/i.test(item))
 const userItemsSchema = (description = 'O que só o usuário pode decidir ou julgar; vazio quando não há') => ({
   type: 'array',
   description,
@@ -593,7 +599,8 @@ log(`Construindo o plano: ${planPath}`)
 
 const pre = await fresh(
   'Esta etapa só lê o estado do repositório. Na raiz dele, rode `git status --porcelain`, `git rev-parse --abbrev-ref HEAD` e ' +
-    `\`git rev-parse --short HEAD\`. Leia ${planPath} e copie as quatro linhas pedidas, cada uma como está no arquivo. ` +
+    `\`git rev-parse --short HEAD\`. Leia ${planPath} e copie as quatro linhas pedidas, cada uma como está no arquivo, ` +
+    'e cada item da lista da seção `## Human tasks`, quando o plano tem essa seção. ' +
     `Confira se ${requestPath} e ${featureDir}/review.md existem. Retorne o que encontrou.`,
   {
     label: 'tree-check',
@@ -610,9 +617,14 @@ const pre = await fresh(
         plan_exists: { type: 'boolean', description: `true quando ${planPath} existe` },
         has_request: { type: 'boolean', description: `true quando ${requestPath} existe` },
         break_line: { type: 'string', description: `A linha inteira de ${planPath} que começa com \`**Break the plan:**\`, copiada como está, ou "" se não houver` },
+        human_tasks: {
+          type: 'array',
+          items: { type: 'string' },
+          description: `Cada item da lista da seção \`## Human tasks\` de ${planPath}, copiado inteiro e como está; vazio quando o plano não tem a seção`,
+        },
         ...PLAN_LINES_PROPS,
       },
-      required: ['clean', 'files', 'branch', 'head', 'plan_exists', 'has_request', 'break_line', 'approved_line', 'review_line', 'fix_pass_line', 'has_review'],
+      required: ['clean', 'files', 'branch', 'head', 'plan_exists', 'has_request', 'break_line', 'human_tasks', 'approved_line', 'review_line', 'fix_pass_line', 'has_review'],
     },
   },
 )
@@ -662,6 +674,19 @@ if (!pre.clean) {
   return await fail(`A árvore de trabalho tem mudanças fora de .specs/: ${files}. Nada foi feito.`)
 }
 
+// Um critério que só uma pessoa cumpre (uma tela com login de um serviço de fora, uma aprovação,
+// um resultado que só existe com o PR aberto) rende um achado sem correção em cada revisão e uma
+// pendência por etapa (setur, DEV-364, critério 24). A /adlc-plan escreve cada um em
+// `## Human tasks`, fora de `## Criteria`. As tarefas entram aqui, antes do build, para saírem no
+// resumo em qualquer fim do run, e os agentes do build e das revisões ficam sabendo que não são deles.
+const humanTasks = humanTaskLines(pre.human_tasks)
+for (const task of humanTasks) needUser('action', 'Plano, Human tasks', task)
+if (humanTasks.length) log(`O plano tem ${humanTasks.length} tarefa(s) de uma pessoa em \`## Human tasks\`: elas saem no resumo do run.`)
+const TAREFAS_DA_PESSOA = humanTasks.length
+  ? 'A seção `## Human tasks` do plano lista o que uma pessoa faz à mão, e o workflow já entrega essas tarefas ao usuário: ' +
+    'trate cada tarefa dessa seção como entregue ao dono dela. Ela fica por fazer e fora das pendências que você devolve. '
+  : ''
+
 // Os agentes de um workflow não têm a ferramenta Agent, então a skill não consegue mandar o
 // revisor: ela cairia em "run the review prompt in a new session, or hand it to the user". Por isso
 // o builder para depois de escrever a linha **Review:**, e a revisão é uma etapa agent() deste
@@ -676,6 +701,7 @@ const build = await run(
     'Um critério que contradiz uma regra dele (por exemplo, citar ID de issue onde o CONTRIBUTING.md não permite) volta para o plano. ' +
     'Nesse caso, ou com uma pergunta `blocks` em aberto no plano, pare sem construir e retorne status "refused", com a causa em refusal, o motivo em summary e a pergunta em needs_user. ' +
     SEM_USUARIO +
+    TAREFAS_DA_PESSOA +
     `Antes do primeiro commit, se a branch atual for ${baseRef} ou a branch padrão do repositório, crie uma branch de feature a partir de ${baseRef} ` +
     'seguindo a convenção de nomes do repositório. ' +
     'Faça só commits locais (regra 6 da skill): o push e o PR são de uma etapa seguinte do workflow. ' +
@@ -785,6 +811,7 @@ const contextoAutorizado = (etapa, prUrl) =>
 // O prompt é o de references/review.md da skill, em inglês e sem acréscimo: nada do que o autor
 // construiu, nenhuma pista de onde olhar. Uma diferença: lá o pedido vai colado no prompt, e este
 // script não lê arquivos, então o revisor lê o captures/issue.md ele mesmo, antes de qualquer outra coisa.
+// Outra, só num plano com `## Human tasks`: uma frase diz que essas tarefas ficam fora do trabalho conferido.
 // A revisão roda uma vez por feature: com o review.md já em disco, de um run anterior, ela não se repete.
 phase('Review')
 
@@ -797,6 +824,7 @@ if (reviewOnDisk) {
     `Someone else implemented a feature in the repository at your working directory (branch ${build.branch}). ` +
       `The user's request is in ${requestPath}, verbatim, with the captures it came with listed by path: read it before anything else. ` +
       `The approved plan is ${planPath}, and the design captures it cites are in ${featureDir}/captures/. ` +
+      (humanTasks.length ? 'Its `## Human tasks` section lists what a person does by hand, outside this work: a task there that is still undone is expected, and is neither a finding nor a note. ' : '') +
       `The work is every commit after ${build.base_sha}, plus anything uncommitted.\n\n` +
       'Check whether what was built does what the request and the spec ask. Decide yourself how to check it. At least:\n' +
       "- read the request, and each reply quoted in the plan's `## Answers`, sentence by sentence against what was built, not only the criteria: a clause of a reply binds like the request;\n" +
@@ -864,6 +892,7 @@ if (reviewed) {
       'e o que segue é a fix pass, de references/review.md, seção "Fix once". ' +
       'Se a linha `**Fix pass:** done` já está no plano, de uma tentativa anterior desta etapa, não corrija de novo: confira que a árvore está limpa, rode os comandos e retorne o estado. ' +
       SEM_USUARIO +
+      TAREFAS_DA_PESSOA +
       'A passada corrige os itens de `## Findings`. A sonda de cada achado vira um teste no repositório: a sonda ficou fora dele, numa pasta do revisor, ' +
       'então escreva o teste a partir da entrada e do retorno que o review.md registra. ' +
       'As linhas de `## Notes` ficam sem correção: copie cada uma em notes. ' +
@@ -1067,6 +1096,7 @@ const fixes = await run(
     'Quem lê a pergunta não viu o código nem o relatório. ' +
     (reviewQuestions.length ? `A Final Review já levantou as perguntas de ${reviewQuestions.map(q => q.finding_id).join(', ')}: não as repita em user_decisions. ` : '') +
     'Sem decisão para o usuário, user_decisions fica vazio. ' +
+    TAREFAS_DA_PESSOA +
     'Commite cada correção. ' +
     TESTE_FOCADO +
     'Depois do último commit: ' +
