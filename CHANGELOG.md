@@ -204,6 +204,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `create-update-user-manual` 1.2.0: the update flow compares the project's
+  copy of `audit_manual.mjs` with the skill's before running the audit, so a
+  fix made in the skill reaches a project that already copied the script.
+
 - `sync-third-party-skills.sh --apply` keeps the `metadata` entries Dev-OS adds
   to a `SKILL.md` (`last_synced`, `local_changes`, `source`, and `version` when
   upstream has none) out of the merge, and puts each back after the entry it
@@ -599,6 +603,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `audit_manual.mjs` (`create-update-user-manual` 1.2.0) let an image file
+  pass when it sat outside `img/NN/`, in `img/` or in the root of the
+  manual: it only listed the chapter folders. It now walks the whole manual
+  folder, dot folders and `node_modules` left out, and fails every image no
+  chapter cites, with "imagem fora do formato img/NN/slug.<ext>" for one
+  outside a chapter folder or in another format. `check.sh` runs the new
+  `scripts/tests/audit-manual.test.sh`.
 - `sync-third-party-skills.sh --apply` reported `last_synced set` without
   writing it when the merge left a conflict inside the frontmatter, which
   happens whenever upstream bumps `metadata.version`. It now writes the key

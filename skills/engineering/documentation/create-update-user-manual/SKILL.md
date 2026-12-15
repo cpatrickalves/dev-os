@@ -9,7 +9,7 @@ description: >-
   de desenvolvedor (README, ADR, arquitetura), use docs-generator.
 metadata:
   author: Patrick Alves
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Manual de uso
@@ -133,7 +133,7 @@ Critério: todas as telas do manual abrem na aplicação, com imagens e âncoras
 4. **Regenere as imagens** das telas que mudaram, com o comando do guia, e abra cada PNG alterado para conferir. Capítulo novo pega o próximo número, ganha trilha no índice, script de captura e entrada no mapa de viewports.
 5. **Ajuste o roteiro:** links de títulos renomeados, casos de tarefas novas e resultados esperados que mudaram.
 6. **Revise o que o guia do projeto declara espelhado à mão**, como testes que copiam uma tabela do manual.
-7. **Rode a auditoria** com `--source` e a suíte de testes do projeto.
+7. **Rode a auditoria** com `--source` e a suíte de testes do projeto. Antes, compare a cópia do projeto com o `scripts/audit_manual.mjs` desta skill (`diff`): leve para a cópia cada correção que só a skill tem, e mantenha o que o projeto mudou nela.
 
 Critério: todo arquivo de interface do diff está classificado, e a auditoria e a suíte passam.
 

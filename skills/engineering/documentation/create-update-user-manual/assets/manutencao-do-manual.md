@@ -84,7 +84,7 @@ Uma falha significa que a tela mudou: revise o capítulo, e não apenas o script
 `{comando da auditoria}` roda em `{comando de testes}` e reprova:
 
 - link para fora do manual, link quebrado e âncora inexistente;
-- imagem citada que não existe e imagem que nenhum capítulo cita;
+- imagem citada que não existe e, em qualquer pasta do manual, imagem que nenhum capítulo cita ou que está fora de `img/NN/`;
 - capítulo fora do molde ou ausente do índice;
 - roteiro que deixou de espelhar os capítulos. {Remover se o projeto não tiver QA manual.}
 

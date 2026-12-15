@@ -134,7 +134,8 @@ check_shell() {
 
 # -----------------------------------------------------------------------------
 # Script tests: scripts/tests/<script>.test.sh sources the script and tests
-# its functions; a failing case prints itself and the file exits non-zero
+# its functions, or runs a skill's script on files it builds; a failing case
+# prints itself and the file exits non-zero
 # -----------------------------------------------------------------------------
 
 check_script_tests() {

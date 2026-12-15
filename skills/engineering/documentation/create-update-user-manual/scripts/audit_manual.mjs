@@ -165,17 +165,25 @@ function checkImages(manualDir, files, allowPlaceholders, format) {
     }
   }
 
-  const imgDir = path.join(manualDir, 'img');
-  if (!existsSync(imgDir)) return;
-  for (const chapter of readdirSync(imgDir)) {
-    const chapterDir = path.join(imgDir, chapter);
-    if (!statSync(chapterDir).isDirectory()) continue;
-    for (const name of readdirSync(chapterDir)) {
-      if (IMAGE_FILE_RE.test(name) && !referenced.has(`img/${chapter}/${name}`)) {
-        fail(path.join(chapterDir, name), 'imagem que nenhum capítulo cita');
-      }
-    }
+  // A pasta inteira, e não só img/NN/: uma imagem esquecida em img/ ou na raiz do manual
+  // vai para o repositório e para o pacote da aplicação sem que capítulo algum a mostre.
+  // A imagem citada já foi conferida acima, na citação.
+  for (const file of imageFilesUnder(manualDir)) {
+    const target = path.relative(manualDir, file).split(path.sep).join('/');
+    if (referenced.has(target)) continue;
+    fail(file, shapeRe.test(target) ? 'imagem que nenhum capítulo cita' : `imagem fora do formato img/NN/slug.${format}`);
   }
+}
+
+function imageFilesUnder(dir) {
+  const found = [];
+  for (const name of readdirSync(dir).sort()) {
+    if (name.startsWith('.') || name === 'node_modules') continue;
+    const entry = path.join(dir, name);
+    if (statSync(entry).isDirectory()) found.push(...imageFilesUnder(entry));
+    else if (IMAGE_FILE_RE.test(name)) found.push(entry);
+  }
+  return found;
 }
 
 function parseCases(text, caseId) {
