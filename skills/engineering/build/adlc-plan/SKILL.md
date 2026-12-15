@@ -4,7 +4,7 @@ description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a g
 argument-hint: "<issue id or URL> [base branch]"
 disable-model-invocation: true
 metadata:
-  version: "3.1.0"
+  version: "3.1.1"
 ---
 
 # ADLC: plan an issue
@@ -99,3 +99,7 @@ default branch.
 
 The workflow stops on a tree with changes outside `.specs/`: list under the command any that
 `git status --porcelain` shows, for the user to commit or stash first.
+
+The command starts the first of three Workflow calls. That run stops after the PR and returns, in
+`next`, the `adlc-code-review` call and the call that relaunches `adlc-implement` with the review's
+result; the session that runs the command makes both, each with every value written out.

@@ -204,6 +204,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `adlc-implement` 4.0.0 runs in two Workflow calls instead of nesting
+  `adlc-code-review` through `workflow()`. The first run stops after the PR
+  and returns, in `next`, the `adlc-code-review` call and the call that
+  relaunches `adlc-implement` with the review's result in `args.code_review`
+  and `resumeFromRunId`; the second run goes on from PR Fixes. Auto mode
+  accepts a Workflow call only with every value written out, and Claude Code
+  2.1.347 blocked the nested call, which carried the PR link computed by the
+  run (setur, DEV-341). `/adlc-plan` 3.1.1 says the command it hands over
+  starts the first of the three calls; `/adlc-setup` 2.0.4 and the comments
+  of `adlc-code-review` 3.2.1 drop the nested call.
+
 - `/adlc-plan` 3.1.0 writes what only a person can close in a new section of
   the plan, `## Human tasks`, between `## Criteria` and `## Out of scope`,
   one line per task with its owner, the moment and where the result goes. A

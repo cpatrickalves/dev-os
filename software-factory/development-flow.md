@@ -238,6 +238,13 @@ Workflow({name: "adlc-implement", args: {plan: "<path absoluto do plan.md>", iss
 - Sem `issue`, a etapa Build procura o ID no plano.
 - O workflow só aceita planos da `tlc-spec-lean` 3.3.0 ou posterior.
 
+**Dois runs.** O primeiro run para depois do PR e devolve em `next` duas chamadas, que a sessão principal faz em sequência:
+
+1. o `adlc-code-review` sobre o PR, com o plano e a issue;
+2. o `adlc-implement` de novo, com os mesmos `args`, o resultado do code review em `args.code_review` e `resumeFromRunId` igual ao runId do primeiro run.
+
+No segundo run, as etapas até o PR voltam do cache, e o fluxo segue das correções em diante. Em outra sessão, sem `resumeFromRunId`, essas etapas conferem os arquivos e o git e não refazem o que já tem commit. No modo automático, o Claude Code só aceita uma chamada de Workflow com todos os valores escritos por extenso. Uma chamada `workflow()` dentro do run levaria o link do PR calculado na hora, e a versão 2.1.347 a bloqueou. Se o code review falhar, a sessão passa `code_review: {error: "<mensagem>"}`, e o segundo run comenta o resumo no PR e registra o logbook.
+
 **Conferência inicial.** Antes de construir, o workflow confere quatro coisas e para se faltar uma: a árvore limpa fora de `.specs/`, a linha `**Approved**`, a linha `**Break the plan:**` e o arquivo `captures/issue.md`.
 
 **Sem perguntas.** Ninguém responde durante o run. Onde a skill mandaria perguntar, o agente segue a fonte que vincula, ou o critério como foi aprovado, e devolve a pergunta como pendência do usuário, com um caso concreto, o que o código faz hoje nesse caso e a opção recomendada, que diz o que muda em relação a hoje. Quando duas etapas pedem a mesma coisa sobre o mesmo critério do plano ou o mesmo achado, o resumo mostra uma pendência só, com o texto da etapa mais recente e as duas origens.
@@ -266,7 +273,7 @@ flowchart TD
     M --> N(["Comentário no PR, relatório em .claude/runs/,<br/>issue em In Review se verde"])
 ```
 
-A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
+A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai. A exceção é a parada do primeiro run antes do code review: o segundo run comenta e registra o fluxo inteiro.
 
 | # | Etapa | Modelo | O que faz |
 | --- | --- | --- | --- |
@@ -274,7 +281,7 @@ A etapa Logbook roda em qualquer saída, inclusive quando outra etapa cai.
 | 2 | Review | opus | Um agente novo, que não construiu nada, lê o `captures/issue.md` e o plano contra o que foi construído e escreve o `review.md`, que abre com o commit revisado na linha `verified_sha`. Cada captura de tela é comparada item a item. Vira achado o que um teste rápido confirmou ou uma diferença contra a captura; o resto vira nota. Roda uma vez por feature. |
 | 3 | Fix Pass | opus | A `tlc-spec-lean` corrige os achados em uma passada, transforma o teste rápido de cada um em teste do repositório, grava a linha `**Fix pass:**` e, depois do último commit, roda uma vez os comandos de teste, build e lint. Quando a passada commitou código, o `review.md` ganha a linha `fix_pass_sha` com esse commit. Enquanto corrige, roda só o teste do que mudou. As notas não são corrigidas. A nota que descreve algo que o usuário da aplicação vê ou sofre volta como pendência do usuário, com a origem "Review, nota". Não há segunda revisão. |
 | 4 | PR | sonnet | Faz push, abre o PR com as capturas que o repositório pede e comenta o link na issue. Sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o workflow encerra. |
-| 5 | Code Review | opus | Roda o [`adlc-code-review`](#o-adlc-code-review) com o plano e a issue. |
+| 5 | Code Review | opus | O primeiro run para aqui. A sessão principal roda o [`adlc-code-review`](#o-adlc-code-review) com o plano e a issue e relança o `adlc-implement` com o resultado. |
 | 6 | PR Fixes | opus | Aplica os achados procedentes do relatório final, sob as regras de build da `tlc-spec-lean`. |
 | 7 | Docs Audit | opus | A `docs-generator`, no modo restrito aos commits, sincroniza a documentação com os commits da feature. Só mexe em documentação. |
 | 8 | Gate | sonnet | No HEAD final, confere a árvore limpa, os comandos de teste, build e lint pelo código de saída (com o atalho do `AGENTS.md`, quando há um), as linhas do plano e o `review.md`. Com o gate vermelho, faz um reparo e roda de novo. |
@@ -421,17 +428,17 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | Item | Versão |
 | --- | --- |
 | `tlc-spec-lean` | 3.4.0 |
-| `adlc-plan` | 3.1.0 |
+| `adlc-plan` | 3.1.1 |
 | `tlc-plan-view` | 1.4.0 |
 | `grill-with-ui` | 1.4.0 |
-| `adlc-setup` | 2.0.3 |
+| `adlc-setup` | 2.0.4 |
 | `adlc-setup-agent-docs` | 1.1.0 |
 | `adlc-retro` | 1.0.1 |
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
 | `matt-code-review` | 1.2.0 |
-| `adlc-implement` | 3.3.0 |
-| `adlc-code-review` | 3.2.0 |
+| `adlc-implement` | 4.0.0 |
+| `adlc-code-review` | 3.2.1 |
 | `tlc-discover` (upstream) | 0.10.0 |
 | `tlc-tickets` (upstream) | 1.1.1 |
 | `tlc-prd` (upstream) | 1.0.0 |

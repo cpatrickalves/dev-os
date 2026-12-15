@@ -185,7 +185,7 @@ Multi-agent workflow scripts in `workflows/`, installed globally into `~/.claude
 
 Each script carries `version: 'X.Y.Z'` in its `meta`, raised by every commit that changes it (`scripts/check.sh` enforces it).
 
-`adlc-implement` runs `adlc-code-review` as a sub-workflow (`workflow()`), so the review logic lives in one script; it takes `review_tier` in its `args` and passes it on as `tier`. Nesting goes one level deep, so `adlc-code-review` cannot call another workflow.
+`adlc-implement` runs in two Workflow calls with `adlc-code-review` between them, all three made by the main session. The first run stops after the PR and returns, in `next`, the `adlc-code-review` call and the call that relaunches `adlc-implement` with the review's result in `args.code_review` (and `resumeFromRunId`, which brings back the stages up to the PR from cache). The review logic still lives in one script. The split exists because auto mode accepts a Workflow call only when every value is written out, and a nested `workflow()` call takes the PR link computed by the run: Claude Code 2.1.347 blocked it. `adlc-implement` takes `review_tier` in its `args` and puts it in the `adlc-code-review` call as `tier`.
 
 The final report's HTML explains each high and medium finding with a `show-me` view, uses the visual identity of `tlc-plan-view` and embeds its fonts when that skill is installed; `html: false` in `args` skips the page, and `adlc-implement` passes it. All of them rely on the `thermos` plugin (its two review agents run as workflow agents, one report each, as do the two axes of `matt-code-review`), the `matt-code-review` skill (import it with `import-skills.sh`) and the `the-judge` skill (`tlc-skills` in `external-skills.yaml`).
 

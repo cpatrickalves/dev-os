@@ -1,15 +1,15 @@
 export const meta = {
   name: 'adlc-implement',
-  version: '3.3.0',
-  description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
+  version: '4.0.0',
+  description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano, num segundo run → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
-    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review',
+    'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review. O run para depois do PR e devolve em next as duas chamadas seguintes: o adlc-code-review e este workflow de novo, com o resultado do code review em args.code_review',
   phases: [
     { title: 'Build', detail: 'uma etapa própria confere a árvore limpa fora de .specs/, a linha **Approved**, a linha **Break the plan:** e o pedido original em captures/issue.md, e para o fluxo se faltar um deles; cada tarefa de `## Human tasks` do plano entra como pendência do usuário; depois, a tlc-spec-lean constrói o plano fatia por fatia, um commit por fatia; só commits locais', model: 'opus' },
     { title: 'Review', detail: 'um agente novo, com o prompt fixo de references/review.md da skill, lê o pedido e o plano contra o que foi construído, inventaria cada captura linha a linha e escreve o review.md, que abre com o commit revisado (verified_sha): achado é o que uma sonda confirmou ou uma diferença contra a captura, o resto é nota; roda uma vez por feature', model: 'opus' },
     { title: 'Fix Pass', detail: 'a tlc-spec-lean retoma a feature, corrige em uma passada os achados do review.md, transforma a sonda de cada um em teste, grava a linha **Fix pass:** e, quando commitou código, o fix_pass_sha no review.md, roda os comandos de teste, build e lint do repositório e devolve como pendência do usuário cada nota do revisor que descreve algo que o usuário da aplicação vê ou sofre', model: 'opus' },
     { title: 'PR', detail: 'faz push e abre o PR com as capturas que o repo pede, comenta o link do PR na issue; sem revisão, sem fix pass ou com um comando vermelho, o PR sai como draft e o fluxo encerra', model: 'sonnet' },
-    { title: 'Code Review', detail: 'roda o adlc-code-review sobre o PR, com o plano e a issue' },
+    { title: 'Code Review', detail: 'o primeiro run para aqui e devolve as chamadas do adlc-code-review e do segundo run; o segundo run recebe o resultado do code review em args.code_review e segue' },
     { title: 'PR Fixes', detail: 'aplica os achados procedentes do relatório final sob as regras de build da tlc-spec-lean; se a etapa cair, uma leitura do repositório diz o que já entrou', model: 'opus' },
     { title: 'Docs Audit', detail: 'a skill docs-generator, no modo commit-scoped, sincroniza a documentação com os commits da feature', model: 'opus' },
     { title: 'Gate', detail: 'no HEAD final: árvore limpa, os comandos do repositório pelo exit code, as linhas do plano e o review.md; com o gate vermelho, um reparo e o gate roda de novo', model: 'sonnet' },
@@ -17,10 +17,11 @@ export const meta = {
   ],
 }
 
-// O input é o path do plan.md aprovado (string) ou {plan, issue?, base?}.
+// O input é o path do plan.md aprovado (string) ou {plan, issue?, base?, review_tier?, code_review?}.
 // - issue: ID da issue (ex.: "DEV-322"). Sem ele, a etapa Build procura no plano.
 // - base: branch alvo do PR. Padrão: a branch que o CONTRIBUTING.md, o AGENTS.md ou o
 //   CLAUDE.md do repositório indicam para PRs; sem regra escrita, a branch padrão (origin/HEAD).
+// - code_review: o resultado do adlc-code-review, que a sessão principal passa no segundo run.
 const input = typeof args === 'string' ? { plan: args } : args ?? {}
 const planPath = String(input.plan ?? '').trim()
 if (!planPath) {
@@ -33,6 +34,8 @@ const issueArg = String(input.issue ?? '').trim()
 const base = String(input.base ?? '').trim()
 // Vai para o adlc-code-review como tier: "full" força os 4 revisores num diff pequeno.
 const reviewTier = input.review_tier ?? 'auto'
+// O resultado do adlc-code-review, no segundo run (ver a Etapa 5). Sem ele, o run para depois do PR.
+const reviewInput = input.code_review && typeof input.code_review === 'object' ? input.code_review : null
 // O script não roda git: sem base, o agente lê a branch alvo nas convenções do repositório.
 // A branch padrão do remoto nem sempre recebe os PRs (ex.: padrão prod, PRs para dev).
 const baseRef = base
@@ -269,6 +272,8 @@ const gateLine = gate =>
   !gate ? 'não rodou' : gate.ok ? `verde em ${gate.head || 'HEAD não informado'}` : `vermelho em ${gate.head || 'HEAD não informado'}: ${gate.problems.join('; ')}`
 const reviewCounts = review => {
   const verdicts = review?.final_review?.verdicts ?? []
+  // Sem os vereditos, que a sessão principal não copia, vale o resumo já contado pelo adlc-code-review.
+  if (!verdicts.length && review?.final_review?.summary) return review.final_review.summary
   const count = verdict => verdicts.filter(v => v.verdict === verdict).length
   return `${count('procedente')} procedente(s), ${count('improcedente')} improcedente(s), ${count('nao_verificavel')} não verificável(is)`
 }
@@ -579,6 +584,60 @@ const finish = async (detail, stopped = '') => {
 }
 // Uma parada antecipada devolve o mesmo resultado, com status "stopped": um throw só carrega a
 // mensagem, e user_actions se perderia. Quem chama usa `return await fail(...)`.
+// ── Passagem para o code review ─────────────────────────────────────────────
+// O resultado do adlc-code-review chega em args.code_review, escrito por extenso pela sessão
+// principal. Ela copia só os campos abaixo: os vereditos inteiros fariam a chamada longa demais, e
+// o resumo deles já vem contado em final_review.summary. O resultado inteiro também serve.
+const normalizeCodeReview = r => {
+  const final = r.final_review ?? null
+  const markdown = String(final?.markdown_path ?? r.final_report ?? '').trim()
+  const consolidated = String(r.consolidated_report ?? '').trim()
+  if (!markdown && !consolidated) return null
+  return {
+    final_review: markdown
+      ? {
+          markdown_path: markdown,
+          html_path: final?.html_path ?? '',
+          summary: String(final?.summary ?? r.summary ?? ''),
+          verdicts: Array.isArray(final?.verdicts) ? final.verdicts : [],
+        }
+      : null,
+    consolidated_report: consolidated,
+    reviewers_evaluation: r.reviewers_evaluation ?? '',
+    user_questions: Array.isArray(r.user_questions) ? r.user_questions : [],
+  }
+}
+// O primeiro run termina aqui, sem comentário no PR, relatório nem logbook: quem os faz é o
+// segundo run, que conhece o run inteiro. next vem antes do resto porque a notificação corta o fim
+// de um resultado longo.
+const handoff = (codeReviewArgs, detail) => {
+  const resumeArgs = { ...input, code_review: '<campos do resultado do adlc-code-review>' }
+  log(`PR ${detail.pr.pr_url} pronto para o code review. Próximo passo: o adlc-code-review e depois este workflow de novo, com o resultado em code_review.`)
+  return {
+    next: {
+      status: 'awaiting_code_review',
+      instructions:
+        'Este run parou antes do code review de propósito, e o fluxo continua com duas chamadas de Workflow feitas pela sessão principal, em sequência. ' +
+        'Escreva cada valor por extenso na chamada, sem variável nem valor calculado: no modo automático, o Claude Code bloqueia uma chamada de Workflow montada de outro jeito. ' +
+        '1. Rode a chamada de code_review_call como está. ' +
+        '2. Com o resultado dela, rode a chamada de resume_call com resumeFromRunId igual ao runId deste run, quando a sessão é a mesma. ' +
+        'Em args.code_review, copie do resultado do adlc-code-review os campos final_review.markdown_path, final_review.html_path, final_review.summary, ' +
+        'consolidated_report, reviewers_evaluation e user_questions, no mesmo formato. ' +
+        'Se o adlc-code-review falhar ou for bloqueado, rode a chamada 2 mesmo assim, com code_review: {error: "<a mensagem do erro>"}: ' +
+        'o segundo run comenta o resumo no PR e registra o logbook.',
+      code_review_call: { name: 'adlc-code-review', args: codeReviewArgs },
+      resume_call: { name: WORKFLOW, args: resumeArgs, resumeFromRunId: '<runId deste run>' },
+    },
+    user_actions: userActions,
+    status: 'awaiting_code_review',
+    pr_url: detail.pr.pr_url,
+    pr_draft: !!detail.pr.draft,
+    build: detail.build,
+    review_summary: detail.review?.summary ?? (detail.review_on_disk ? 'review.md já estava em disco' : ''),
+    fix_pass: detail.fix?.summary ?? '',
+  }
+}
+
 const fail = (message, detail = {}) => {
   log(`⛔ ${message}`)
   return finish(detail, message)
@@ -1029,23 +1088,28 @@ if (!ready) {
 if (pr.draft) needUser('action', 'PR', `Tirar o PR ${pr.pr_url} do draft: a revisão e a fix pass fecharam, os comandos passam e o PR continua em draft.`)
 
 // ── Etapa 5: Code Review ────────────────────────────────────────────────────
-// O plano vai direto para o adlc-code-review, sem a busca "auto": o path já é conhecido.
-// Sem a versão HTML do relatório: aqui quem lê o relatório final é a etapa PR Fixes, pelo markdown.
+// O code review roda num Workflow próprio, lançado pela sessão principal, e não por workflow()
+// daqui. No modo automático, o Claude Code só aceita uma chamada de Workflow com todos os valores
+// escritos por extenso, e os args do code review saem deste run (o link do PR). Na 2.1.347 a
+// verificação bloqueou a chamada aninhada e o run parou aqui (setur, DEV-341). Por isso o fluxo tem dois
+// runs: o primeiro para aqui e devolve as duas chamadas seguintes; o segundo recebe o resultado do
+// adlc-code-review em code_review e segue das correções em diante. Num resume (resumeFromRunId),
+// as etapas até o PR voltam do cache; sem resume, elas conferem os arquivos e o git e não refazem
+// o que já tem commit.
 phase('Code Review')
 
-let codeReview = null
-let reviewError = 'não devolveu resultado'
-try {
-  codeReview = await workflow('adlc-code-review', { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, html: false, called_by: WORKFLOW })
-} catch (err) {
-  reviewError = String(err?.message ?? err)
-}
+const codeReviewArgs = { pr: pr.pr_url, issue, plan: planPath, tier: reviewTier, html: false, called_by: WORKFLOW }
+if (!reviewInput) return handoff(codeReviewArgs, { build, review, review_on_disk: reviewOnDisk, fix, pr })
+
+const codeReview = reviewInput.error ? null : normalizeCodeReview(reviewInput)
 if (!codeReview) {
+  const reviewError = String(reviewInput.error ?? 'o resultado em code_review não traz o relatório consolidado')
   dropped.push('adlc-code-review')
   firstFailed = firstFailed || 'adlc-code-review'
   needUser('action', 'Code Review', `Rodar o workflow adlc-code-review sobre ${pr.pr_url}: ele falhou (${reviewError}), e as etapas PR Fixes, Docs Audit e Gate não rodaram.`)
   return await fail(`O adlc-code-review falhou: ${reviewError}.`, { build, review, review_on_disk: reviewOnDisk, fix, pr })
 }
+log(`Code review recebido: ${codeReview.final_review?.markdown_path || codeReview.consolidated_report}`)
 const finalReport = codeReview.final_review?.markdown_path
 const reviewQuestions = codeReview.user_questions ?? []
 needUserItems('decision', 'Code Review (Final Review)', reviewQuestions, { report: 'code-review' })
