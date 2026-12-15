@@ -28,6 +28,9 @@
 #
 #   base  local      upstream  action
 #   yes   yes        yes       git merge-file (conflict markers on conflict)
+#                                  SKILL.md: the `metadata:` entries the base
+#                                  lacks stay out of the merge, so they never
+#                                  conflict with upstream's
 #   no    -          yes       add (new upstream file; merge if also local)
 #   yes   no         any       skip (removed locally on purpose)
 #   yes   = base     no        delete
@@ -46,8 +49,15 @@
 # you to bump it.
 #
 # Then `metadata.last_synced` is set to today (UTC), even when there are
-# conflicts, including one inside the frontmatter. A skill with uncommitted changes is refused, so
-# `git checkout -- <skill dir>` always undoes an apply. Nothing is committed.
+# conflicts, including one inside the frontmatter. A skill with uncommitted
+# changes is refused, so `git checkout -- <skill dir>` always undoes an apply.
+# Nothing is committed.
+#
+# Last, --apply lists the tracked files outside the skill's folder that name
+# the skill: check each against what upstream changed.
+#
+# The functions are tested by scripts/tests/sync-third-party-skills.test.sh,
+# which sources this file; main runs only when the file is executed.
 #
 # Downloaded upstream files go to a fresh temp dir and are never executed.
 
@@ -454,6 +464,169 @@ merge_file() {
     fi
 }
 
+# -----------------------------------------------------------------------------
+# SKILL.md merge
+# -----------------------------------------------------------------------------
+#
+# Dev-OS adds keys to the `metadata:` block of a third-party SKILL.md:
+# last_synced, local_changes, source, and version when upstream has none. They
+# sit next to upstream's own keys, so a plain merge-file conflicts whenever
+# upstream changes a neighbouring line, such as its version. The entries the
+# base does not have are therefore taken out before the merge and put back
+# after it, each after the entry it followed.
+
+# Print $1 (the local SKILL.md) without the entries of its `metadata:` block
+# whose key the block of $2 (the base) lacks. Those go to $3, one line each, as
+# FLAG<TAB>ANCHOR<TAB>LINE: ANCHOR is the key of the entry the line followed
+# (empty at the top of the block); FLAG is L for a local entry, U for the local
+# version line and + for a continuation line of the entry above. When the base
+# has a `version`, the local version line is replaced by the base's: the local
+# copy follows upstream's version, so upstream's change to it must merge clean.
+strip_local_metadata() {
+    local local_file=$1 base_file=$2 kept=$3
+    awk -v kept="$kept" '
+        function entry_key(s,    c) { c = index(s, ":"); return c > 1 ? substr(s, 1, c - 1) : "" }
+        BEGIN { printf "" > kept }
+        FNR == 1 {
+            isbase = (FILENAME == ARGV[1])
+            fm = ($0 == "---"); inmeta = 0; indent = 0; anchor = ""; mine = 0; swap = 0
+            if (fm) { if (!isbase) print; next }
+        }
+        fm && $0 == "---" { fm = 0; inmeta = 0 }
+        fm && /^metadata:[[:space:]]*$/ { inmeta = 1; if (!isbase) print; next }
+        fm && inmeta && /^[^[:space:]]/ { inmeta = 0 }
+        fm && inmeta && match($0, /^[[:space:]]+/) && RLENGTH < length($0) {
+            if (!indent) indent = RLENGTH
+            top = (RLENGTH == indent)
+            if (top) key = entry_key(substr($0, RLENGTH + 1))
+            if (isbase) {
+                if (top && key != "") { shared[key] = 1; if (key == "version") version_line = $0 }
+                next
+            }
+            if (top) {
+                mine = (key != "" && !(key in shared))
+                swap = (key == "version" && version_line != "")
+                if (mine) { print "L\t" anchor "\t" $0 > kept; next }
+                if (swap) { print "U\t" anchor "\t" $0 > kept; print version_line; anchor = key; next }
+                if (key != "") anchor = key
+            } else if (mine || swap) {
+                print "+\t\t" $0 > kept
+                next
+            }
+        }
+        !isbase { print }
+    ' "$base_file" "$local_file"
+}
+
+# Print $1 (a merged SKILL.md) with the entries of $2 (written by
+# strip_local_metadata) back in its `metadata:` block: each after its anchor,
+# or at the end of the block when the merge removed the anchor. An L entry
+# replaces an entry of the same key that came from upstream; a U entry goes
+# back only when the merge left no entry of that key. Without a `metadata:`
+# block, one is added at the end of the frontmatter. Returns 1, printing $1 as
+# it is, when there are entries to put back and $1 has no frontmatter.
+restore_local_metadata() {
+    local merged=$1 kept=$2
+    awk '
+        function entry_key(s,    c) { c = index(s, ":"); return c > 1 ? substr(s, 1, c - 1) : "" }
+        function is_marker(s) { return s ~ /^(<<<<<<< |=======$|>>>>>>> )/ }
+        function flush(a,    i) {
+            for (i = 1; i <= n; i++) {
+                if (done[i] || (a != "*" && anc[i] != a)) continue
+                if (use[i]) print raw[i]
+                done[i] = 1
+            }
+        }
+        FILENAME == ARGV[1] {
+            t = index($0, "\t"); flag = substr($0, 1, t - 1); rest = substr($0, t + 1)
+            t = index(rest, "\t"); line = substr(rest, t + 1)
+            if (flag == "+") { raw[n] = raw[n] "\n" line; next }
+            n++; flg[n] = flag; anc[n] = substr(rest, 1, t - 1); raw[n] = line
+            match(line, /^[[:space:]]+/); k[n] = entry_key(substr(line, RLENGTH + 1))
+            if (flag == "L") lkey[k[n]] = 1
+            next
+        }
+        { L[++N] = $0 }
+        END {
+            fmend = 0; ms = 0
+            if (L[1] == "---") {
+                for (j = 2; j <= N; j++) {
+                    if (L[j] == "---") { fmend = j; break }
+                    if (!ms && L[j] ~ /^metadata:[[:space:]]*$/) ms = j
+                }
+            }
+            if (!fmend) {
+                for (j = 1; j <= N; j++) print L[j]
+                exit (n ? 1 : 0)
+            }
+            if (!ms) {
+                for (j = 1; j < fmend; j++) print L[j]
+                if (n) { print "metadata:"; for (i = 1; i <= n; i++) print raw[i] }
+                for (j = fmend; j <= N; j++) print L[j]
+                exit 0
+            }
+
+            # The block: from the line after `metadata:` to its last entry.
+            me = ms; indent = 0
+            for (j = ms + 1; j < fmend; j++) {
+                if (is_marker(L[j])) { if (L[j] ~ /^>>>>>>> / && me == j - 1) me = j; continue }
+                if (L[j] ~ /^[^[:space:]]/) break
+                if (match(L[j], /^[[:space:]]+/) && RLENGTH < length(L[j])) {
+                    if (!indent) indent = RLENGTH
+                    me = j
+                    if (RLENGTH == indent) { key = entry_key(substr(L[j], RLENGTH + 1)); if (key != "") present[key] = 1 }
+                }
+            }
+            for (i = 1; i <= n; i++) use[i] = (flg[i] == "L" || !(k[i] in present))
+
+            for (j = 1; j <= ms; j++) print L[j]
+            flush("")
+            cur = ""; skip = 0
+            for (j = ms + 1; j <= me; j++) {
+                if (is_marker(L[j])) { print L[j]; continue }
+                if (match(L[j], /^[[:space:]]+/) && RLENGTH == indent && RLENGTH < length(L[j])) {
+                    key = entry_key(substr(L[j], RLENGTH + 1))
+                    if (cur != "") flush(cur)
+                    skip = (key in lkey)
+                    cur = skip ? "" : key
+                }
+                if (!skip) print L[j]
+            }
+            if (cur != "") flush(cur)
+            flush("*")
+            for (j = me + 1; j <= N; j++) print L[j]
+        }
+    ' "$kept" "$merged"
+}
+
+# merge_file for a SKILL.md: the local `metadata:` entries stay out of the merge.
+merge_skill_md() {
+    local local_file=$1 base_file=$2 upstream_file=$3 label=$4
+    local stripped="$WORK_DIR/skill-md.stripped" kept="$WORK_DIR/skill-md.kept"
+    strip_local_metadata "$local_file" "$base_file" "$kept" > "$stripped"
+    merge_file "$stripped" "$base_file" "$upstream_file" "$label" || return 1
+    if restore_local_metadata "$stripped" "$kept" > "$WORK_DIR/skill-md.merged"; then
+        cat "$WORK_DIR/skill-md.merged" > "$local_file"
+    else
+        cat "$stripped" > "$local_file"
+        print_error "$label: the merge left no frontmatter; put the local metadata entries back by hand"
+        return 1
+    fi
+}
+
+# List the tracked files outside the skill's folder that name the skill: the
+# workflows, skills and docs that may copy or describe what upstream changed.
+# CHANGELOG.md is left out, it only records the past.
+show_dependents() {
+    local name=$1 rel=$2
+    local files
+    files="$(git -C "$BASE_DIR" grep -l -F -w -e "$name" -- . \
+        ":(exclude,literal)$rel" ':(exclude)CHANGELOG.md' 2>/dev/null || true)"
+    [[ -z "$files" ]] && return 0
+    print_status "  Files that name $name; check each against what upstream changed:"
+    printf '%s\n' "$files" | sed 's/^/    - /'
+}
+
 apply_one() {
     local i=$1
     local name="${SKILL_NAMES[$i]}"
@@ -490,7 +663,11 @@ apply_one() {
                 continue
             elif [[ "$in_base" == "true" ]]; then
                 cmp -s "$base/$f" "$upstream/$f" && continue
-                merge_file "$dir/$f" "$base/$f" "$upstream/$f" "$rel/$f" || return 1
+                if [[ "$f" == "SKILL.md" ]]; then
+                    merge_skill_md "$dir/$f" "$base/$f" "$upstream/$f" "$rel/$f" || return 1
+                else
+                    merge_file "$dir/$f" "$base/$f" "$upstream/$f" "$rel/$f" || return 1
+                fi
             else
                 merge_file "$dir/$f" /dev/null "$upstream/$f" "$rel/$f" || return 1
             fi
@@ -530,8 +707,6 @@ apply_one() {
     up_version="$(get_metadata_value "$upstream/SKILL.md" version)"
     if [[ -z "$up_version" ]]; then
         print_status "  Upstream has no version: bump metadata.version of the local copy"
-    elif grep -q '^<<<<<<< local' "$dir/SKILL.md"; then
-        print_status "  After resolving the conflict, set metadata.version to upstream's $up_version"
     elif set_metadata_value "$dir/SKILL.md" version "$up_version"; then
         print_success "$name: version set to upstream's $up_version"
     else
@@ -543,6 +718,7 @@ apply_one() {
     if [[ -n "$changes" && "$changes" != "None." ]]; then
         print_status "  Local changes to keep: $changes"
     fi
+    show_dependents "$name" "$rel"
     [[ $unset_keys -eq 0 ]]
 }
 
@@ -724,5 +900,7 @@ main() {
     fi
 }
 
-# Run main function
-main "$@"
+# Run main only when executed: the test sources this file for its functions.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

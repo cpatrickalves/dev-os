@@ -34,6 +34,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sync-third-party-skills.sh` takes it too, among the skills with upstream
   changes.
 
+- `sync-third-party-skills.sh --apply` ends each skill with the tracked files
+  outside its folder that name it (`CHANGELOG.md` left out): the workflows,
+  skills and docs to check against what upstream changed.
+
+- `scripts/tests/`: tests of a script's functions, one
+  `<script>.test.sh` that sources the script, run by `check.sh`. The first
+  covers `sync-third-party-skills.sh`: the frontmatter writer, the `SKILL.md`
+  merge and the list of files that name a skill.
+
 - `software-factory/`: my development flow, step by step (setup, project
   planning, task planning, the run of `tlc-spec-lean-workflow`, retro and the
   periodic reviews), with the skill, workflow or plugin behind each step and
@@ -194,6 +203,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the manual rendered inside the application.
 
 ### Changed
+
+- `sync-third-party-skills.sh --apply` keeps the `metadata` entries Dev-OS adds
+  to a `SKILL.md` (`last_synced`, `local_changes`, `source`, and `version` when
+  upstream has none) out of the merge, and puts each back after the entry it
+  followed. An upstream version bump no longer conflicts with them, and the
+  version is set to upstream's even when the body has a conflict.
 
 - `tlc-spec-lean` 3.4.0, synced from upstream (`32147a0`), unchanged. The
   reviewer opens `review.md` with `verified_sha`, the commit it reviewed,

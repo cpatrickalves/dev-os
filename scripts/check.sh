@@ -2,9 +2,9 @@
 # =============================================================================
 # Dev-OS Check
 # Validates the repo itself: external catalogs, workflow scripts, tool configs,
-# skill and workflow versions, shell scripts and the mods under plugins/
-# (validate, tests, types). Run before committing; .githooks/pre-commit runs it
-# too, with --staged.
+# skill and workflow versions, shell scripts (syntax, and the tests in
+# scripts/tests/) and the mods under plugins/ (validate, tests, types). Run
+# before committing; .githooks/pre-commit runs it too, with --staged.
 # =============================================================================
 # Usage: ~/dev-os/scripts/check.sh [--staged]
 #   --staged  check only the mods with staged changes (the rest of the repo is
@@ -118,7 +118,7 @@ check_configs() {
 check_shell() {
     print_status "Shell scripts"
     local file
-    for file in "$BASE_DIR"/scripts/*.sh "$BASE_DIR"/hooks/*.sh "$BASE_DIR"/herdr/*.sh "$BASE_DIR"/.githooks/*; do
+    for file in "$BASE_DIR"/scripts/*.sh "$BASE_DIR"/scripts/tests/*.sh "$BASE_DIR"/hooks/*.sh "$BASE_DIR"/herdr/*.sh "$BASE_DIR"/.githooks/*; do
         [ -f "$file" ] || continue
         bash -n "$file" || fail "${file#"$BASE_DIR"/} has a syntax error"
     done
@@ -129,6 +129,20 @@ check_shell() {
     for file in "$BASE_DIR"/herdr/*.zsh; do
         [ -f "$file" ] || continue
         zsh -n "$file" || fail "${file#"$BASE_DIR"/} has a syntax error"
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Script tests: scripts/tests/<script>.test.sh sources the script and tests
+# its functions; a failing case prints itself and the file exits non-zero
+# -----------------------------------------------------------------------------
+
+check_script_tests() {
+    print_status "Script tests"
+    local file
+    for file in "$BASE_DIR"/scripts/tests/*.test.sh; do
+        [ -f "$file" ] || continue
+        bash "$file" || fail "${file#"$BASE_DIR"/} failed"
     done
 }
 
@@ -330,6 +344,7 @@ check_workflows
 check_configs
 check_skill_versions
 check_shell
+check_script_tests
 check_mods
 
 if [ "$failures" -gt 0 ]; then
