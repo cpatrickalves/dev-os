@@ -280,7 +280,8 @@ check_existing_skills() {
         skill="$(basename "$path")"
         local dest_dir
         dest_dir="$(skill_dest_dir "$skill")"
-        if [[ -d "$dest_dir/$skill" ]]; then
+        # A symlink is not a conflict: execute_import skips it.
+        if [[ -d "$dest_dir/$skill" && ! -L "$dest_dir/$skill" ]]; then
             conflicts+=("$path")
         fi
     done
@@ -362,6 +363,12 @@ execute_import() {
         skill="$(basename "$path")"
         local dest_dir
         dest_dir="$(skill_dest_dir "$skill")"
+        # A symlinked skill comes from another clone (such as a private repo with a skill of
+        # the same name): copying would overwrite it and write into that clone. update-all.sh skips it too.
+        if [[ -L "$dest_dir/$skill" ]]; then
+            print_warning "Skipped $skill: $dest_dir/$skill is a symlink to $(readlink "$dest_dir/$skill")"
+            continue
+        fi
         mkdir -p "$dest_dir"
         # Read from the categorized source path, write flat as <dest>/<skill>
         cp -r "$SKILLS_SOURCE/$path" "$dest_dir/"

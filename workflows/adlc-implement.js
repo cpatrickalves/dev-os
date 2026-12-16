@@ -1,6 +1,6 @@
 export const meta = {
   name: 'adlc-implement',
-  version: '4.0.0',
+  version: '4.1.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano, num segundo run → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review. O run para depois do PR e devolve em next as duas chamadas seguintes: o adlc-code-review e este workflow de novo, com o resultado do code review em args.code_review',
@@ -433,7 +433,7 @@ const writeLogbook = async outcome => {
       'Você não tem a conversa: use o resumo do run abaixo, o git log do dia e, para o detalhe de cada fase, ' +
       `${outcome.report_path ? `o relatório do run em ${outcome.report_path}` : 'só o resumo (o relatório do run não foi gravado)'}. Plano: ${planPath}.\n\n` +
       `${JSON.stringify(outcome, null, 2)}\n\n` +
-      'Grave só o arquivo, sem git add nem commit. O summary diz o que entrou no registro, sem falar de git: ' +
+      'Grave só o registro, no arquivo ou no Notion, conforme a skill logbook instalada, sem git add nem commit. O summary diz o que entrou no registro, sem falar de git: ' +
       'em muitos repositórios o .claude/ é ignorado, e "não commitei" vira uma pendência que não existe (setur, 2026-12-09).',
     {
       label: 'logbook',
@@ -443,7 +443,7 @@ const writeLogbook = async outcome => {
       schema: {
         type: 'object',
         properties: {
-          path: { type: 'string', description: 'Path do logbook.md escrito, ou ""' },
+          path: { type: 'string', description: 'Path do arquivo escrito ou link da entrada no Notion, ou ""' },
           summary: { type: 'string', description: 'Em uma frase: o que entrou no registro, ou por que nada entrou' },
         },
         required: ['path', 'summary'],

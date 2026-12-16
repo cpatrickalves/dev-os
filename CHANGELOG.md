@@ -204,6 +204,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `adlc-implement` 4.1.0 accepts, from the Logbook stage, a link to a Notion
+  entry as well as the path of a file: the `logbook` skill installed may be
+  another one with the same name that writes to Notion.
+
+- `import-skills.sh` skips a skill whose destination is a symlink, as
+  `update-all.sh` already did: it comes from another clone, and copying would
+  overwrite it and write into that clone.
+
 - `adlc-implement` 4.0.0 runs in two Workflow calls instead of nesting
   `adlc-code-review` through `workflow()`. The first run stops after the PR
   and returns, in `next`, the `adlc-code-review` call and the call that
