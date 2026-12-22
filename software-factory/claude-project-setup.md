@@ -36,7 +36,7 @@ flowchart LR
 | Servidor | `<organização>-<produto>-server` | `acme-loja-server` |
 | Thread | `<ISSUE-ID>: <etapa>` | `DEV-123: planejar` |
 
-O sufixo `-server` separa o servidor das sessões na lista do Claude.
+O sufixo `-server` separa o servidor das sessões na lista do Claude. O nome do servidor é só um título: o Claude acha onde abrir a thread pela máquina e pela pasta.
 
 ### Onde a thread roda
 
@@ -116,11 +116,19 @@ A VPS não é cadastrada nessa tela: ela aparece quando o servidor está ligado.
 
 Entra aqui só o que não está no `AGENTS.md`, que a thread já lê. Mudanças nas instruções valem para threads novas.
 
+Em **Onde roda**, o que o Claude usa é a máquina e a pasta. O nome do servidor não as substitui: é opcional e serve para você saber qual religar se ele cair. Para gerar o valor, rode na pasta do repositório:
+
+```bash
+echo "Remote Control em $(hostname), pasta $(pwd)"
+```
+
+Exemplo: `Remote Control em vps-dev, pasta /projects/loja (servidor: acme-loja-server)`. Se o projeto tem mais de um repositório, use uma linha para cada pasta. Para conferir o nome da máquina, pergunte na conversa do projeto, com o servidor ligado: "quais máquinas e pastas você enxerga?".
+
 ```markdown
 # Dados do projeto
 - Repositórios: <URL e pasta local de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
-- Onde roda: Remote Control em <máquina>, pasta <caminho>
+- Onde roda: Remote Control em <máquina>, pasta <caminho> (servidor: <organização>-<produto>-server)
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
 # Etapas
