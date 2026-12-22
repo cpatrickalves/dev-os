@@ -2,8 +2,8 @@
 
 # =============================================================================
 # Dev-OS Setup hccr Script
-# Make ~/.zshrc load herdr/hccr.zsh (the hccr and _hc_tab_name zsh
-# functions), replacing any copy of them pasted into ~/.zshrc by hand
+# Make ~/.zshrc load herdr/hccr.zsh (the hccr and hccs zsh functions and their
+# helpers), replacing any copy of hccr or _hc_tab_name pasted there by hand
 # =============================================================================
 
 set -e
@@ -37,8 +37,8 @@ show_help() {
 Usage: $0 [OPTIONS]
 
 Make ~/.zshrc load herdr/hccr.zsh, which defines hccr (open Claude Code
-in a herdr-core terminal and name the Herdr tab after it) and its helper
-_hc_tab_name. Since ~/.zshrc sources the file from ~/dev-os, a git pull
+in a herdr-core terminal and name the Herdr tab after it), hccs (the same for
+a Remote Control server) and their helpers. Since ~/.zshrc sources the file from ~/dev-os, a git pull
 updates the functions on this machine.
 
 Any hccr or _hc_tab_name defined in ~/.zshrc itself (with the comment lines
