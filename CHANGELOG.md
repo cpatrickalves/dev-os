@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `software-factory/claude-project-setup.md`: how to run the ADLC flow in
+  claude.ai project threads over Remote Control: machine and server setup,
+  naming, project instructions ready to paste, and what to ask at each step.
+
 - `hccs <org>-<product>` in `herdr/hccr.zsh`: starts a Remote Control server
   (`claude remote-control --name <org>-<product>-server --spawn=same-dir`) for
   the current folder in a herdr-core terminal, with the Herdr tab named after
