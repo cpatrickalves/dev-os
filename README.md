@@ -54,7 +54,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `python-fastapi-projects` | Create production-ready FastAPI projects with async SQLAlchemy |
 | `tlc-plan-view` **global** | Turn a `tlc-spec-lean` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 | `tlc-spec-lean` **global** | Plan a feature with a human, after a fresh sub-agent tried to break the plan; build it one committed slice at a time; then have a fresh sub-agent review it and make one fix pass (Tech Leads Club's skill, unchanged) |
-| `/adlc-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `adlc-implement`; records in the logbook where the work stands |
+| `adlc-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `adlc-implement`; records in the logbook where the work stands |
 
 #### `engineering/code-review/` — reviewing code and PRs
 
@@ -81,7 +81,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | Skill | Description |
 |-------|-------------|
 | `/create-commit-message` | Create a commit message from the current diff |
-| `/post-merge-cleanup` | After a merge, delete merged branches and their worktrees, then link the PR on the issue and mark it done |
+| `post-merge-cleanup` | After a merge, delete merged branches and their worktrees, then link the PR on the issue and mark it done |
 
 #### `engineering/integrations/` — platform CLIs
 

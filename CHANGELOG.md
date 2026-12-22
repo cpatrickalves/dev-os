@@ -204,6 +204,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `adlc-plan` 3.2.0 and `post-merge-cleanup` 1.2.0 lose
+  `disable-model-invocation`, so a session started by another agent, such as
+  a claude.ai project thread, can invoke them. Their descriptions now limit
+  the use to a request of the user: the first moves the issue to In Progress
+  and the second deletes branches.
+
 - `adlc-implement` 4.1.0 accepts, from the Logbook stage, a link to a Notion
   entry as well as the path of a file: the `logbook` skill installed may be
   another one with the same name that writes to Notion.

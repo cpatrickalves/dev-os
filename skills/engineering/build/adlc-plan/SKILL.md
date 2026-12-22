@@ -1,10 +1,9 @@
 ---
 name: adlc-plan
-description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts adlc-implement, recording in the logbook where the work stands.
+description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts adlc-implement, recording in the logbook where the work stands. Use only when the user asks for /adlc-plan or to plan an issue with the ADLC flow.
 argument-hint: "<issue id or URL> [base branch]"
-disable-model-invocation: true
 metadata:
-  version: "3.1.1"
+  version: "3.2.0"
 ---
 
 # ADLC: plan an issue

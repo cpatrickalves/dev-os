@@ -1,11 +1,10 @@
 ---
 name: post-merge-cleanup
 argument-hint: "[PR url or number] [issue id]"
-description: After a PR is merged, delete the local and remote branches already merged into the PR's target branch, remove their worktrees, and update the PR's issue/work item in the issue tracker (PR link + status Done). Invoked only as /post-merge-cleanup.
-disable-model-invocation: true
+description: After a PR is merged, delete the local and remote branches already merged into the PR's target branch, remove their worktrees, and update the PR's issue/work item in the issue tracker (PR link + status Done). Use only when the user asks for /post-merge-cleanup or for the cleanup after a merge, never on your own because a PR was merged.
 metadata:
   author: Patrick Alves
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Post-merge cleanup
