@@ -137,8 +137,7 @@ Se a etapa teve atrito (contorno, repetição ou bloqueio), diga na entrega o qu
 3. Implementar: confira que a pasta está na branch base atualizada ou na branch desta issue; em outra branch, pare e me avise. Depois rode, sem alterar, o comando que a /adlc-plan entregou.
    Quando o resultado trouxer `next`, faça as chamadas dele nesta mesma thread. Pronto quando um resultado vier sem `next`: entregue o link do PR, o resultado do gate e cada item de `user_actions`.
 4. Encerrar, depois do meu merge: /post-merge-cleanup e /logbook.
-   Depois do /logbook, acrescente à seção Decisões da página no Notion cada decisão registrada nele que eu tomei nesta issue, com a data e o link da issue ou do PR. Se ela substitui uma anterior, cite a anterior e deixe o texto dela como está.
-   Pronto quando a issue estiver concluída no tracker, as decisões estiverem na página e eu souber quais branches ficaram e por quê.
+   Pronto quando a issue estiver concluída no tracker e eu souber quais branches ficaram e por quê.
 5. Retrospectiva: /adlc-retro. Aplique as propostas que eu escolher.
    Proposta para uma skill ou um workflow do fluxo: entregue o texto pronto para eu levar ao projeto do dev-os, que é a fonte deles.
 
@@ -166,7 +165,7 @@ Peça uma etapa por vez, na conversa do projeto:
 | --- | --- | --- | --- |
 | Planejar | "Planeje a DEV-123" | `plan.md` e o comando do `adlc-implement` | Responder às perguntas e aprovar o plano, na thread |
 | Implementar | "Implemente a DEV-123" | PR com o resultado do gate e as pendências | Resolver as pendências e fazer o merge |
-| Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done, logbook atualizado e decisões na página do Notion | Nada |
+| Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done e logbook atualizado | Nada |
 | Retrospectiva | "Rode a retro da DEV-123" | Propostas de melhoria no ambiente do agente, da mais grave para a menos grave | Escolher as que serão aplicadas |
 
 - **Acompanhar:** no **Overview**, olhe os grupos **Waiting on you** e **Ready for review**. Para um resumo, pergunte "o que precisa de mim?" na conversa.
