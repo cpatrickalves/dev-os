@@ -1,11 +1,10 @@
 ---
 name: adlc-retro
-description: "Conduct a retrospective on a coding session."
-disable-model-invocation: true
+description: "Conduct a retrospective on a coding session. Use only when the user asks for /adlc-retro or for a retrospective, never on your own at the end of a session."
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   last_synced: "2026-12-11"
-  local_changes: "Renamed from retro to adlc-retro. Dropped agents/openai.yaml, which only other agents read."
+  local_changes: "Renamed from retro to adlc-retro. Removed disable-model-invocation so a claude.ai project thread can invoke it, and limited the description to a request of the user. Dropped agents/openai.yaml, which only other agents read."
   author: Matt Pocock
   source: "https://github.com/mattpocock/skills/tree/main/skills/engineering/retro"
 ---
