@@ -428,7 +428,7 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | Item | Versão |
 | --- | --- |
 | `tlc-spec-lean` | 3.4.0 |
-| `adlc-plan` | 3.1.1 |
+| `adlc-plan` | 3.2.0 |
 | `tlc-plan-view` | 1.4.0 |
 | `grill-with-ui` | 1.4.0 |
 | `adlc-setup` | 2.0.4 |
