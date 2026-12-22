@@ -116,10 +116,13 @@ Entra aqui só o que não está no `AGENTS.md`, que a thread já lê. Mudanças 
 
 A linha **Onde roda** continua necessária mesmo com a pasta aprovada: a aprovação diz o que o Claude pode usar, e não que ele deve usar. Sem a linha, a thread pode abrir na nuvem ou só editar os arquivos da pasta, sem as skills da máquina. Se o projeto usa mais de uma pasta, acrescente o caminho de cada uma e para que serve.
 
+A página no Notion só é lida se a thread tiver acesso ao Notion, por um conector ou servidor MCP. Confira isso na máquina antes do primeiro planejamento.
+
 ```markdown
 # Dados do projeto
 - Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
+- Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões e o logbook do projeto: consulte antes de refinar ou planejar.
 - Onde roda: Remote Control, na pasta aprovada em Ambiente
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
@@ -167,7 +170,7 @@ Peça uma etapa por vez, na conversa do projeto:
 - **Acompanhar:** no **Overview**, olhe os grupos **Waiting on you** e **Ready for review**. Para um resumo, pergunte "o que precisa de mim?" na conversa.
 - **Responder a uma permissão:** responda dentro da thread. Uma resposta na conversa do projeto não a libera.
 - **Paralelo:** comece com duas ou três threads. A revisão é minha, e cada thread consome o limite do plano.
-- **Decisões que valem para as próximas threads:** as de código vão para o `AGENTS.md` ou um ADR, e as do projeto, para as instruções. A memória do projeto do Claude serve à conversa e às threads na nuvem. A memória automática do Claude Code é outra: fica na máquina.
+- **Decisões que valem para as próximas threads:** as de código vão para o `AGENTS.md` ou um ADR, e as do projeto, para a seção Decisões da página no Notion. A memória do projeto do Claude serve à conversa e às threads na nuvem. A memória automática do Claude Code é outra: fica na máquina.
 
 ### O que fica fora das threads
 
