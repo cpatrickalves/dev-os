@@ -267,7 +267,7 @@ The skills cover the full stack I work with daily — from FastAPI backends and 
    through it.
 4. Once per machine, run `~/dev-os/scripts/setup-skill-hook.sh` to log skill usage,
    `~/dev-os/herdr/setup-hccr.sh` on machines with herdr-core to get
-   [`hccr`](herdr/README.md#hccr),
+   [`hccr` and `hccs`](herdr/README.md#hccr-and-hccs),
    and, inside `~/dev-os`, `git config core.hooksPath .githooks` so every commit
    runs `scripts/check.sh` (catalogs, workflow syntax, `configs/`, skill and workflow
    versions and the version bump of each skill and workflow the commit touches,

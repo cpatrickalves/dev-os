@@ -1,7 +1,8 @@
 # herdr
 
 Layouts for the [Herdr app](https://herdr.dev), a desktop app for terminals and
-coding agents, plus [`hccr`](#hccr), a zsh function for the herdr-core server.
+coding agents, plus [`hccr` and `hccs`](#hccr-and-hccs), zsh functions for the
+herdr-core server.
 The layouts have nothing to do with Claude Code: `external-mods.yaml`
 and the rest of Dev-OS are about Claude Code, while the layouts install into
 the Herdr home (`~/.config/herdr-app`, or `%USERPROFILE%\.config\herdr-app` on
@@ -84,17 +85,31 @@ it), with Dev-OS cloned at `~/dev-os`. They write to `~/.claude`:
 [`configs/README.md`](../configs/README.md) has the details of the import, and
 `~/dev-os/scripts/manage-mods.sh uninstall` removes the mods.
 
-## hccr
+## hccr and hccs
 
-`hccr.zsh` defines two zsh functions for machines that run herdr-core (`hc`),
-the server the Herdr app connects to:
+`hccr.zsh` defines two zsh commands, and their helpers, for machines that run
+herdr-core (`hc`), the server the Herdr app connects to:
 
 - `hccr <name> [claude args...]` opens Claude Code with
   `--remote-control --name <name>` in a herdr-core terminal and names the
   Herdr tab `<name>`. Inside a Herdr tab (`HC_TERMINAL_ID` set) it runs there;
   over plain SSH it creates a terminal with the labels the app uses
-  (`herdr.space`, `herdr.tab`) and attaches to it.
-- `_hc_tab_name <terminal> <name> [wait]` is its helper. `hc` has no command
+  (`herdr.space`, `herdr.tab`) and attaches to it. If a terminal with that name
+  is already live (after a core restart, `--keep` leaves a shell there), it says
+  so: attach to it and run the command inside.
+- `hccs <org>-<product> [claude remote-control args...]` starts a Remote
+  Control server for the current folder, `claude remote-control --name
+  <org>-<product>-server --spawn=same-dir`, in the same kind of terminal and
+  tab as `hccr`. `hccr` opens one session; the server takes many, started from
+  claude.ai or the app. The `-server` suffix (not doubled when given) tells
+  servers from sessions in Claude's list. If a server with that name is
+  already running for this user, in any terminal, it prints its PID, and on
+  Linux its folder and the `hc attach` command, and starts nothing.
+  `--spawn=same-dir` is left out when the arguments bring their own `--spawn`,
+  `--continue` or `--session-id`. The first run in a folder asks to trust it
+  and to enable Remote Control; answer in that terminal. To detach and leave
+  the server running, press `Ctrl+\`.
+- `_hc_tab_name <terminal> <name> [wait]` is their helper. `hc` has no command
   to rename a tab: the app keeps tab names in the core's `herdr-app` document
   (`spaces[].tabs[].name`), so it reads and writes that document over
   `hc connect` (`doc.get`, `doc.set`, retrying on a version conflict). A tab
@@ -119,4 +134,5 @@ the server the Herdr app connects to:
   function needs to follow.
 
 `scripts/check.sh` parses `hccr.zsh` with `zsh -n` and `setup-hccr.sh` with
-`bash -n`.
+`bash -n`, and `scripts/tests/hccs.test.sh` runs both commands against fake
+`hc` and `claude`.

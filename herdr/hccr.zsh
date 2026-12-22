@@ -1,7 +1,11 @@
-# hccr: abre o Claude Code (--remote-control --name <nome>) num terminal do
-# herdr-core e dá esse nome à aba do app Herdr.
+# hccr e hccs: abrem o Claude Code num terminal do herdr-core e dão o nome dele
+# à aba do app Herdr.
 #
 #   hccr <nome> [args do claude...]
+#       uma sessão (claude --remote-control --name <nome>)
+#   hccs <organização>-<produto> [args do claude remote-control...]
+#       o servidor de Remote Control da pasta atual, com o nome
+#       <organização>-<produto>-server
 #
 # Dentro de uma aba do Herdr (HC_TERMINAL_ID definido), roda o claude ali
 # mesmo. Num SSH puro, cria um terminal no herdr-core com os rótulos que o app
@@ -64,13 +68,15 @@ finally:
 EOF
 }
 
-hccr() {
+# Roda `claude <args...>` num terminal do herdr-core com a aba chamada $1:
+#   _hc_claude <nome> <args do claude...>
+_hc_claude() {
   local name="$1"; shift
 
   # Já dentro de um terminal do herdr-core (aba do app ou hc attach): roda aqui.
   if [[ -n "$HC_TERMINAL_ID" ]]; then
     [[ -n "$name" ]] && _hc_tab_name "$HC_TERMINAL_ID" "$name"
-    claude --remote-control --name "$name" "$@"
+    claude "$@"
     return
   fi
 
@@ -96,8 +102,62 @@ print(space or "sp" + secrets.token_hex(16), "tb" + secrets.token_hex(16))
   tname=${tname[1,32]}
   hc run --bg --keep --no-parent --no-notify --name "$tname" --cwd "$PWD" \
     --label "herdr.space=${ids%% *}" --label "herdr.tab=${ids##* }" \
-    -- zsh -ic 'exec claude "$@"' hccr --remote-control --name "$name" "$@" >/dev/null || return 1
+    -- zsh -ic 'exec claude "$@"' claude "$@" >/dev/null || {
+    # O nome é único entre os terminais vivos. O --keep deixa um shell com esse
+    # nome quando o core reinicia: é nele que o claude deve voltar.
+    hc get "$tname" --json >/dev/null 2>&1 &&
+      print -u2 -r -- "O terminal $tname já existe: entre com \`hc attach $tname\` e rode o comando lá."
+    return 1
+  }
   # A aba só entra no doc quando o app a registra: renomeia em segundo plano.
   [[ -n "$name" ]] && { _hc_tab_name "$tname" "$name" 120 >/dev/null 2>&1 &! }
   hc attach "$tname"
+}
+
+hccr() {
+  local name="$1"; shift
+  _hc_claude "$name" --remote-control --name "$name" "$@"
+}
+
+# Mostra o PID do servidor de Remote Control chamado $1, se houver um rodando
+# com este usuário, em qualquer terminal. Procura nos processos, e não no
+# `hc ls`, para achar também o que foi aberto sem a hccs.
+_hccs_pid() {
+  ps -xwwo pid=,args= | NAME="$1" awk '
+    {
+      pid = $1; i = 2
+      if ($i ~ /(^|\/)node$/) i++
+      if ($i !~ /(^|\/)claude$/ || $(i + 1) !~ /^(remote-control|rc)$/) next
+      for (i += 2; i <= NF; i++)
+        if (($i == "--name" && $(i + 1) == ENVIRON["NAME"]) || $i == "--name=" ENVIRON["NAME"]) {
+          print pid; exit
+        }
+    }'
+}
+
+hccs() {
+  if [[ ! "$1" =~ '^[A-Za-z0-9][A-Za-z0-9._-]*$' ]]; then
+    print -u2 -r -- "uso: hccs <organização>-<produto> [args do claude remote-control...]"
+    return 1
+  fi
+  local name="${1%-server}-server"; shift
+
+  local pid term dir
+  pid=$(_hccs_pid "$name")
+  if [[ -n "$pid" ]]; then
+    print -u2 -r -- "hccs: o servidor $name já está rodando (PID $pid)."
+    # /proc só existe no Linux; sem ele, fica só o PID.
+    dir=$(readlink "/proc/$pid/cwd" 2>/dev/null)
+    [[ -n "$dir" ]] && print -u2 -r -- "  pasta: $dir"
+    [[ -r "/proc/$pid/environ" ]] &&
+      term=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^HC_TERMINAL_ID=//p')
+    [[ -n "$term" ]] && print -u2 -r -- "  para ver: hc attach $term"
+    return 1
+  fi
+
+  # same-dir: as sessões dividem a pasta, então uma vê o que a outra deixou fora
+  # do git. O claude recusa --spawn junto de --continue ou --session-id.
+  local -a spawn=(--spawn=same-dir)
+  [[ -n "${(M)@:#(--spawn|--spawn=*|-c|--continue|--session-id|--session-id=*)}" ]] && spawn=()
+  _hc_claude "$name" remote-control --name "$name" $spawn "$@"
 }

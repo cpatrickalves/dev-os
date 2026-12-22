@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `hccs <org>-<product>` in `herdr/hccr.zsh`: starts a Remote Control server
+  (`claude remote-control --name <org>-<product>-server --spawn=same-dir`) for
+  the current folder in a herdr-core terminal, with the Herdr tab named after
+  it, and refuses to start a second server with the same name. Machines that
+  ran `setup-hccr.sh` get it with a `git pull`. `scripts/tests/hccs.test.sh`
+  covers it and `hccr`.
+
 - `/adlc-setup` 2.0.0 prepares a project for the whole flow, once per
   project and again when the skill changes. Before the checks it now installs
   what the flow needs (its `scripts/check-flow.sh` lists the skills,
