@@ -105,30 +105,22 @@ claude remote-control --name "<organização>-<produto>-server" --spawn=same-dir
 
 1. Em [claude.ai/code](https://claude.ai/code), abra **Projects > New project**. Preencha o nome, o objetivo em uma linha e os repositórios do GitHub.
 2. Em **Project settings > General > Project instructions**, cole as [instruções](#instruções-do-projeto) com o bloco "Dados do projeto" preenchido.
-3. Em **Project settings > Environment**, confira os dois blocos:
-   - **Ambiente de nuvem e repositórios:** valem só para as threads na nuvem.
-   - **Seu computador:** as pastas que o Claude usa sem pedir autorização. Uma pasta fora da lista gera um cartão de autorização no chat.
-4. No cartão de autorização, deixe a opção **Worktree** desligada.
+3. Com o servidor ligado, aprove a pasta em **Project settings > Environment** (**Configurações do projeto > Ambiente**). Em **Seu computador**, clique em **Adicionar** e escolha a pasta do repositório, que aparece sob o nome da máquina. A partir daí, o Claude usa a pasta sem pedir autorização.
+4. Se aparecer um cartão de autorização no chat, a pasta não está nessa lista. Ao autorizar por ele, deixe a opção **Worktree** desligada.
 
-A VPS não é cadastrada nessa tela: ela aparece quando o servidor está ligado.
+Na mesma tela, **Ambiente de nuvem** e **Repositórios em cada thread** valem só para as threads na nuvem. A VPS não é cadastrada ali: ela aparece na lista quando o servidor está ligado.
 
 ### Instruções do projeto
 
 Entra aqui só o que não está no `AGENTS.md`, que a thread já lê. Mudanças nas instruções valem para threads novas.
 
-Em **Onde roda**, o que o Claude usa é a máquina e a pasta. O nome do servidor não as substitui: é opcional e serve para você saber qual religar se ele cair. Para gerar o valor, rode na pasta do repositório:
-
-```bash
-echo "Remote Control em $(hostname), pasta $(pwd)"
-```
-
-Exemplo: `Remote Control em vps-dev, pasta /projects/loja (servidor: acme-loja-server)`. Se o projeto tem mais de um repositório, use uma linha para cada pasta. Para conferir o nome da máquina, pergunte na conversa do projeto, com o servidor ligado: "quais máquinas e pastas você enxerga?".
+A linha **Onde roda** continua necessária mesmo com a pasta aprovada: a aprovação diz o que o Claude pode usar, e não que ele deve usar. Sem a linha, a thread pode abrir na nuvem ou só editar os arquivos da pasta, sem as skills da máquina. Se o projeto usa mais de uma pasta, acrescente o caminho de cada uma e para que serve.
 
 ```markdown
 # Dados do projeto
-- Repositórios: <URL e pasta local de cada um>
+- Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
-- Onde roda: Remote Control em <máquina>, pasta <caminho> (servidor: <organização>-<produto>-server)
+- Onde roda: Remote Control, na pasta aprovada em Ambiente
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
 # Etapas
