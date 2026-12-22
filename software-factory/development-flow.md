@@ -433,7 +433,7 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `grill-with-ui` | 1.4.0 |
 | `adlc-setup` | 2.0.4 |
 | `adlc-setup-agent-docs` | 1.1.0 |
-| `adlc-retro` | 1.0.1 |
+| `adlc-retro` | 1.1.0 |
 | `docs-generator` | 1.0.0 |
 | `logbook` | 1.2.0 |
 | `matt-code-review` | 1.2.0 |

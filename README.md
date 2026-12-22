@@ -63,7 +63,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `/pr-review-to-subtasks` **global** | Create work-item subtasks from a review file |
 | `pr-description` **global** | Write a PR title and description |
 | `matt-code-review` **global** | Review a diff on two axes, the repo's standards and the spec (Matt Pocock's `code-review`, renamed) |
-| `/adlc-retro` **global** | Retrospective on a coding session: proposes navigation pointers, automated checks and coding standards for the agent's environment (Matt Pocock's `retro`, renamed) |
+| `adlc-retro` **global** | Retrospective on a coding session: proposes navigation pointers, automated checks and coding standards for the agent's environment (Matt Pocock's `retro`, renamed) |
 
 #### `engineering/documentation/` — docs, specs, and changelogs
 
