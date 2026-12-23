@@ -32,6 +32,7 @@ Para quem abre as threads, na conversa do projeto:
 - A thread só conhece o pedido que recebe e estas instruções. Inclua nele o objetivo, o escopo, o que já foi descartado e as decisões da memória do projeto que valem para ela. Para issue, página, PR e arquivo, passe o link ou o caminho em vez de copiar o conteúdo. No planejamento, inclua o que a etapa 1 entregou. Na implementação, inclua também o comando completo da /adlc-plan e a branch.
 - Cada pasta tem uma única cópia dos arquivos. Enquanto uma implementação roda nela, a única etapa que pode correr em paralelo é planejar outra issue, gravando só em .specs/. As demais esperam.
 - Se a issue depende de outra sem merge, ou se o pedido contraria a issue ou uma decisão registrada, me avise antes de abrir a thread.
+- Quando uma etapa terminar, sugira a próxima na conversa do projeto, em uma linha, e espere meu pedido para começar. Issue refinada: planejar. Plano aprovado: implementar. Merge feito: encerrar. Issue encerrada: a próxima do tracker que não esteja bloqueada, com o motivo da escolha. Se não houver um próximo passo claro, não sugira nada.
 
 # Memória do projeto
 Guarde só preferências e regras que valem para o projeto todo, com o motivo. Decisões e aprendizados ficam na página do Notion; regras de código, no AGENTS.md.
