@@ -124,11 +124,11 @@ A página no Notion só é lida se a thread tiver acesso ao Notion, por um conec
 - Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
 - Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o logbook do projeto: consulte antes de refinar ou planejar.
-- Onde roda: Remote Control, na pasta aprovada em Ambiente
-- Restrições: <o que não fazer neste projeto, ou "nenhuma">
+- Onde roda: as etapas, por Remote Control, na pasta aprovada em Ambiente, porque dependem do plan.md e das skills da máquina. Dúvida ou pesquisa que não precise da máquina, na nuvem.
+- Restrições: <o que não fazer neste projeto e por quê, ou "nenhuma">
 
 # Etapas
-Cada etapa começa quando eu peço. Se um comando não estiver disponível, pare e me diga qual.
+Cada etapa começa quando eu peço. Se faltar algo de que ela precisa (comando, acesso, conector ou arquivo), pare e diga exatamente o que falta, em vez de supor ou improvisar.
 Se a etapa teve atrito (contorno, repetição ou bloqueio), diga na entrega o que o teria evitado e ofereça a correção da causa.
 
 1. Refinar: /grilling com /domain-modeling (issue vaga) ou /tlc-discover (issue sem forma).
@@ -151,6 +151,9 @@ Para quem abre as threads, na conversa do projeto:
 - A thread só conhece o pedido que recebe e estas instruções. Inclua nele o objetivo, o escopo, o que já foi descartado e as decisões da memória do projeto que valem para ela. Para issue, página, PR e arquivo, passe o link ou o caminho em vez de copiar o conteúdo. Na implementação, inclua também o comando completo da /adlc-plan e a branch.
 - Cada pasta tem uma única cópia dos arquivos. Enquanto uma implementação roda nela, a única etapa que pode correr em paralelo é planejar outra issue, gravando só em .specs/. As demais esperam.
 - Se a issue depende de outra sem merge, ou se o pedido contraria a issue ou uma decisão registrada, me avise antes de abrir a thread.
+
+# Memória do projeto
+Guarde só preferências e regras que valem para o projeto todo, com o motivo. Decisões e aprendizados ficam na página do Notion; regras de código, no AGENTS.md.
 
 # Só com o meu OK
 - Merge, deploy e qualquer ação em produção.
