@@ -104,9 +104,9 @@ claude remote-control --name "<organização>-<produto>-server" --spawn=same-dir
 ## 3. Criar o projeto
 
 1. Em [claude.ai/code](https://claude.ai/code), abra **Projects > New project**. Preencha o nome, o objetivo em uma linha e os repositórios do GitHub.
-2. Na pasta do repositório, rode `/adlc-project-instructions` no Claude Code. Ela preenche as [instruções](#instruções-do-projeto) com o que acha no repositório e no Notion, pergunta o que faltar e mostra o texto pronto.
+2. Na pasta do repositório, rode `/adlc-project-instructions` em uma sessão no terminal. Ela preenche as [instruções](#instruções-do-projeto) com o que acha no repositório e no Notion, pergunta o que faltar e mostra o texto pronto.
    - Cole o texto em **Project settings > General > Project instructions**, ou mande-o na conversa do projeto com o pedido "atualize as instruções do projeto com este texto". O segundo caminho também serve para os ajustes seguintes.
-   - Para um projeto que não é de software, use a `/simple-project-instructions`, que monta as instruções a partir de uma entrevista.
+   - Para um projeto que não segue o fluxo adlc, com ou sem repositório, use a `/simple-project-instructions`, que monta as instruções a partir de uma entrevista.
 3. Com o servidor ligado, aprove a pasta em **Project settings > Environment** (**Configurações do projeto > Ambiente**). Em **Seu computador**, clique em **Adicionar** e escolha a pasta do repositório, que aparece sob o nome da máquina. A partir daí, o Claude usa a pasta sem pedir autorização.
 4. Se aparecer um cartão de autorização no chat, a pasta não está nessa lista. Ao autorizar por ele, deixe a opção **Worktree** desligada.
 
@@ -140,7 +140,7 @@ Peça uma etapa por vez, na conversa do projeto:
 
 ### O que fica fora das threads
 
-- A `/adlc-setup` tem `disable-model-invocation: true`, então o Claude não consegue chamá-la. Rode-a em uma sessão no terminal.
+- A `/adlc-setup`, a `/adlc-project-instructions` e a `/simple-project-instructions` têm `disable-model-invocation: true`, então o Claude não consegue chamá-las. Rode-as em uma sessão no terminal.
 - A `/grill-with-ui` abre uma página na máquina em que a thread roda. Em uma VPS, siga o [guia de acesso remoto](../docs/grill-with-ui-remote.md).
 
 ## Problemas comuns

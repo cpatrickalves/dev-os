@@ -1,7 +1,8 @@
 ---
 name: adlc-project-instructions
-description: "Write the project instructions of a claude.ai project (threads and coordinator) for a software product that uses the ADLC flow, filled from the repository, the tracker and Notion. Use only when the user asks for /adlc-project-instructions or for the instructions of a software project on Claude; for any other kind of project, use simple-project-instructions."
+description: "Write the project instructions of a claude.ai project whose repository follows the ADLC flow, filled from the repository, the tracker and Notion. For any other project, use /simple-project-instructions."
 argument-hint: "[path of another repository of the same product]"
+disable-model-invocation: true
 metadata:
   version: "1.0.0"
   reference: "Ben AI, 'Claude Projects Setup Pack': https://benai.notion.site/Claude-Projects-Setup-Pack-4331124570fe81139b89d91e59559ed0"
@@ -28,7 +29,7 @@ Read before asking. Take each field from the first source that has it:
 
 The tracker field takes the URL of the project in the tracker, not of one issue. A value two sources disagree on goes to step 2 with both.
 
-When the user already has instructions for this project (pasted, or visible because you run inside it), start from them: keep what they added, and bring the template's lines up to date.
+When the user already has instructions for this project (ask for the text when they mention it), start from them: keep what they added, and bring the template's lines up to date.
 
 Done when every field has a value with a known source, or is on the list of questions.
 
@@ -55,6 +56,6 @@ In a cloud session this machine is not that one: say so and put the three items 
 
 1. **The instructions**, in one code block, with no `<field>` left in the first block and under 16,000 characters (the limit of the setting). The one exception to copying as it is: a project with no Notion page loses that line, and the memory block names the place where it keeps decisions.
 2. **The checklist**, only with what is still to do: install or connect what step 3 missed, start the Remote Control server in the folder, approve the folder under **Project settings > Environment**. The commands are in `~/dev-os/software-factory/claude-project-setup.md`.
-3. **How to save**: paste into **Project settings > General > Project instructions**, or send the text in the project conversation asking to update the instructions. Inside the project conversation, offer to save it yourself and wait for the yes. New instructions reach new threads only.
+3. **How to save**: paste into **Project settings > General > Project instructions**, or send the text in the project conversation asking to update the instructions. New instructions reach new threads only.
 
 Close with one line per field naming its source, so the user can check it, and ask what to change.

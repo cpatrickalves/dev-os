@@ -1,7 +1,8 @@
 ---
 name: simple-project-instructions
-description: "Interview the user and write the project instructions and setup checklist of a claude.ai project (threads and coordinator) that is not about software: studying, research, writing documents, recurring work. Use when the user asks for /simple-project-instructions or for help setting up such a project; for a software product, use adlc-project-instructions."
+description: "Interview the user and write the project instructions and setup checklist of a claude.ai project that does not follow the ADLC flow: studying, research, documents, recurring work, or a repository without ADLC. For a project on the ADLC flow, use /adlc-project-instructions."
 argument-hint: "[what the project is for]"
+disable-model-invocation: true
 metadata:
   version: "1.0.0"
   reference: "Ben AI, 'Claude Projects Setup Pack': https://benai.notion.site/Claude-Projects-Setup-Pack-4331124570fe81139b89d91e59559ed0; Claude Code docs, 'Projects': https://code.claude.com/docs/en/claude-projects"
@@ -15,7 +16,7 @@ Talk to the user, and write the instructions, in the user's language. The templa
 
 ## 1. Read before asking
 
-Look at `$ARGUMENTS`, the conversation, the files and pages the user named, and the skills and connectors this session lists. Everything found there is an answer the interview no longer needs.
+Look at `$ARGUMENTS`, the conversation, the files and pages the user named, the `CLAUDE.md` or `AGENTS.md` of the project's repository, and the skills and connectors this session lists. Everything found there is an answer the interview no longer needs.
 
 If the work fits in one conversation, with no recurring context, no parallel tasks and nothing that runs for days, say that a normal chat is enough. If every task needs the user's computer, say that a local session fits better. Then let the user decide.
 
@@ -39,6 +40,9 @@ Push once past a vague answer: "help me study" becomes "what should you be able 
 | Research | the decision it feeds, accepted sources, how recent | every claim has a link and a date, and conflicts between sources are shown |
 | Documents | audience, format, model to follow, who approves | it follows the model, and every number was checked against its source |
 | Recurring work | frequency, where the result goes, what the user reads each time | the result is in the agreed place and the open items are listed |
+| Repository without ADLC | how a change is delivered (branch, pull request), which check runs before, who merges | the pull request is open, the check passes, and what was not tested is named |
+
+Rules about the code stay in the repository's `CLAUDE.md` or `AGENTS.md`, which its threads already read. If the repository has `docs/agents/adlc-setup.md`, it follows ADLC: point the user to `/adlc-project-instructions`.
 
 Small choices are yours: pick a default and list it as an assumption.
 
@@ -132,6 +136,6 @@ Se faltar algo de que a tarefa precisa (arquivo, acesso, conector ou skill), par
 3. **The first request**, in a code block: one real job from the interview, saying what done looks like and asking which threads will open and where each one runs.
 4. **The routine**, only when the user wants something on a schedule: a request with the time, the sources, the 3 to 5 things to show and the place of the result. Each run updates the same page or dashboard, so there is one link to open.
 
-Under them, at most two lines: what you assumed and what is still open. Then ask what to change. Inside the project conversation, offer to save the instructions yourself and wait for the yes. New instructions reach new threads only.
+Under them, at most two lines: what you assumed and what is still open. Then ask what to change. New instructions reach new threads only.
 
 Done when the user accepts the text, or has it saved in the project.
