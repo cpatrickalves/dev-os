@@ -130,7 +130,7 @@ A página no Notion só é lida se a thread tiver acesso ao Notion, por um conec
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
 # Etapas
-Cada etapa começa quando eu peço. Se faltar algo de que ela precisa (comando, acesso, conector ou arquivo), pare e diga exatamente o que falta, em vez de supor ou substituir.
+Cada etapa começa quando eu peço. Se faltar algo de que ela precisa (comando, acesso, conector ou arquivo), pare e diga exatamente o que falta, em vez de supor ou improvisar.
 Se a etapa teve atrito (contorno, repetição ou bloqueio) ou eu corrigi o seu trabalho, diga na entrega o que teria evitado isso e ofereça a correção da causa no lugar dela: AGENTS.md (repositório), estas instruções (projeto) ou dev-os (skills e workflows).
 
 1. Refinar: /grilling com /domain-modeling (issue vaga) ou /tlc-discover (issue sem forma).
