@@ -230,6 +230,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `/adlc-plan` 3.3.0: always tries the AskUserQuestion menu before the
+  approval, falls back to a message with the three options when it fails, and
+  takes only option 3, chosen after the three were shown, as the approval.
+  The template of `/adlc-project-instructions` 1.2.0 tells every stage to
+  follow its skill step by step and to try a step before replacing it.
+
 - `adlc-retro` 1.1.0 loses `disable-model-invocation`, so a claude.ai project
   thread can run it at the end of the implementation. Its description limits
   the use to a request of the user.

@@ -8,6 +8,7 @@
 
 # Etapas
 Cada etapa começa quando eu peço. As etapas 1, 2 e 3 rodam em threads diferentes. A 3b e a 3c continuam na thread da 3, que tem o contexto da implementação.
+Siga a skill da etapa passo a passo, na ordem, com as ferramentas que ela manda usar. Não pule, junte nem troque um passo por supor que ele não funciona aqui: tente e, se falhar, use a alternativa que a skill prevê ou, sem ela, pare e me mostre o erro.
 Se faltar algo de que a etapa precisa (comando, acesso, conector ou arquivo), pare e diga exatamente o que falta, em vez de supor ou improvisar.
 Se a etapa teve atrito (contorno, repetição ou bloqueio), diga na entrega o que o teria evitado e ofereça a correção da causa.
 

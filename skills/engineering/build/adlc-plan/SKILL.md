@@ -3,7 +3,7 @@ name: adlc-plan
 description: Move an issue to In Progress, plan it with tlc-spec-lean, offer a grill of the plan, stop at the approval and hand over the command that starts adlc-implement, recording in the logbook where the work stands. Use only when the user asks for /adlc-plan or to plan an issue with the ADLC flow.
 argument-hint: "<issue id or URL> [base branch]"
 metadata:
-  version: "3.2.0"
+  version: "3.3.0"
 ---
 
 # ADLC: plan an issue
@@ -77,9 +77,15 @@ Then ask what comes next with AskUserQuestion:
 3. **Approve and hand over**: this choice is the approval. Write the `**Approved**` line with the
    chosen option as the user's words and go to step 4.
 
+Always make the AskUserQuestion call, without judging beforehand whether it works here. If it
+fails, show the error and ask the same question in a message, with the three options by name.
+
+Only the choice of option 3, made after the user has seen all three options, approves the plan. An
+"ok" to a question that did not show them is not an approval: ask again with the three.
+
 After a grill, each thing it settled goes into `plan.md` the way the Plan phase records an answer.
 Run `validate_plan.py`, present the plan and ask again. Any other reply is feedback on the plan:
-change it and ask again. Only option 3 leaves this step.
+change it and ask again.
 
 ## 4. Hand over
 
