@@ -105,34 +105,30 @@ claude remote-control --name "<organização>-<produto>-server" --spawn=same-dir
 
 1. Em [claude.ai/code](https://claude.ai/code), abra **Projects > New project**. Preencha o nome, o objetivo em uma linha e os repositórios do GitHub.
 2. Em **Project settings > General > Project instructions**, cole as [instruções](#instruções-do-projeto) com o bloco "Dados do projeto" preenchido.
-3. Em **Project settings > Environment**, confira os dois blocos:
-   - **Ambiente de nuvem e repositórios:** valem só para as threads na nuvem.
-   - **Seu computador:** as pastas que o Claude usa sem pedir autorização. Uma pasta fora da lista gera um cartão de autorização no chat.
-4. No cartão de autorização, deixe a opção **Worktree** desligada.
+3. Com o servidor ligado, aprove a pasta em **Project settings > Environment** (**Configurações do projeto > Ambiente**). Em **Seu computador**, clique em **Adicionar** e escolha a pasta do repositório, que aparece sob o nome da máquina. A partir daí, o Claude usa a pasta sem pedir autorização.
+4. Se aparecer um cartão de autorização no chat, a pasta não está nessa lista. Ao autorizar por ele, deixe a opção **Worktree** desligada.
 
-A VPS não é cadastrada nessa tela: ela aparece quando o servidor está ligado.
+Na mesma tela, **Ambiente de nuvem** e **Repositórios em cada thread** valem só para as threads na nuvem. A VPS não é cadastrada ali: ela aparece na lista quando o servidor está ligado.
 
 ### Instruções do projeto
 
 Entra aqui só o que não está no `AGENTS.md`, que a thread já lê. Mudanças nas instruções valem para threads novas.
 
-Em **Onde roda**, o que o Claude usa é a máquina e a pasta. O nome do servidor não as substitui: é opcional e serve para você saber qual religar se ele cair. Para gerar o valor, rode na pasta do repositório:
+A linha **Onde roda** continua necessária mesmo com a pasta aprovada: a aprovação diz o que o Claude pode usar, e não que ele deve usar. Sem a linha, a thread pode abrir na nuvem ou só editar os arquivos da pasta, sem as skills da máquina. Se o projeto usa mais de uma pasta, acrescente o caminho de cada uma e para que serve.
 
-```bash
-echo "Remote Control em $(hostname), pasta $(pwd)"
-```
-
-Exemplo: `Remote Control em vps-dev, pasta /projects/loja (servidor: acme-loja-server)`. Se o projeto tem mais de um repositório, use uma linha para cada pasta. Para conferir o nome da máquina, pergunte na conversa do projeto, com o servidor ligado: "quais máquinas e pastas você enxerga?".
+A página no Notion só é lida se a thread tiver acesso ao Notion, por um conector ou servidor MCP. Confira isso na máquina antes do primeiro planejamento.
 
 ```markdown
 # Dados do projeto
-- Repositórios: <URL e pasta local de cada um>
+- Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
-- Onde roda: Remote Control em <máquina>, pasta <caminho> (servidor: <organização>-<produto>-server)
+- Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o logbook do projeto: consulte antes de refinar ou planejar.
+- Onde roda: Remote Control, na pasta aprovada em Ambiente
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
 # Etapas
 Cada etapa começa quando eu peço. Se um comando não estiver disponível, pare e me diga qual.
+Se a etapa teve atrito (contorno, repetição ou bloqueio), diga na entrega o que o teria evitado e ofereça a correção da causa.
 
 1. Refinar: /grilling com /domain-modeling (issue vaga) ou /tlc-discover (issue sem forma).
    Pronto quando não restar decisão em aberto. Entregue o caminho do design doc, se houver, para o pedido do planejamento.
@@ -151,7 +147,7 @@ Projeto ou design doc novo, antes da etapa 1: /tlc-discover, /grill-with-ui e /t
 Para quem abre as threads, na conversa do projeto:
 
 - Abra uma thread para refinar e planejar e outra para implementar, encerrar e fazer a retrospectiva. Título: "DEV-123: planejar", "DEV-123: implementar".
-- A thread só conhece o pedido que recebe e estas instruções. Inclua nele o link da issue e as decisões da memória do projeto que valem para ela. Na implementação, inclua também o comando completo da /adlc-plan e a branch.
+- A thread só conhece o pedido que recebe e estas instruções. Inclua nele o objetivo, o escopo, o que já foi descartado e as decisões da memória do projeto que valem para ela. Para issue, página, PR e arquivo, passe o link ou o caminho em vez de copiar o conteúdo. Na implementação, inclua também o comando completo da /adlc-plan e a branch.
 - Cada pasta tem uma única cópia dos arquivos. Enquanto uma implementação roda nela, a única etapa que pode correr em paralelo é planejar outra issue, gravando só em .specs/. As demais esperam.
 - Se a issue depende de outra sem merge, ou se o pedido contraria a issue ou uma decisão registrada, me avise antes de abrir a thread.
 
@@ -169,13 +165,13 @@ Peça uma etapa por vez, na conversa do projeto:
 | --- | --- | --- | --- |
 | Planejar | "Planeje a DEV-123" | `plan.md` e o comando do `adlc-implement` | Responder às perguntas e aprovar o plano, na thread |
 | Implementar | "Implemente a DEV-123" | PR com o resultado do gate e as pendências | Resolver as pendências e fazer o merge |
-| Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done e logbook atualizado | Nada |
+| Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done, logbook e decisões atualizados no Notion, e até três aprendizados propostos | Escolher os aprendizados que entram na página |
 | Retrospectiva | "Rode a retro da DEV-123" | Propostas de melhoria no ambiente do agente, da mais grave para a menos grave | Escolher as que serão aplicadas |
 
 - **Acompanhar:** no **Overview**, olhe os grupos **Waiting on you** e **Ready for review**. Para um resumo, pergunte "o que precisa de mim?" na conversa.
 - **Responder a uma permissão:** responda dentro da thread. Uma resposta na conversa do projeto não a libera.
 - **Paralelo:** comece com duas ou três threads. A revisão é minha, e cada thread consome o limite do plano.
-- **Decisões que valem para as próximas threads:** as de código vão para o `AGENTS.md` ou um ADR, e as do projeto, para as instruções. A memória do projeto do Claude serve à conversa e às threads na nuvem. A memória automática do Claude Code é outra: fica na máquina.
+- **Decisões que valem para as próximas threads:** as de código vão para o `AGENTS.md` ou um ADR, e as do projeto, para a seção Decisões da página no Notion. A `logbook` do Notion grava lá, sem perguntar, só as que limitam outra issue, mudam o combinado com o cliente, substituem uma anterior ou são difíceis de desfazer. As demais ficam na entrada do dia. No encerramento da issue, ela propõe até três aprendizados e grava só os que eu escolher. A memória do projeto do Claude serve à conversa e às threads na nuvem. A memória automática do Claude Code é outra: fica na máquina.
 
 ### O que fica fora das threads
 
