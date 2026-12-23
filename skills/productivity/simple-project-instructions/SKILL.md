@@ -136,7 +136,7 @@ Se faltar algo de que a tarefa precisa (arquivo, acesso, conector ou skill), par
    - save the instructions: paste into **Project settings > General > Project instructions**, or send them in the project conversation asking to update the instructions;
    - turn memory on in the Claude settings, under **Capabilities**;
    - add the named files, folders or Google Drive folders in the project's **Context** tab. An upload is a copy: after a change, upload it again and choose **Replace**;
-   - for the tasks that run on a machine, start the server in the folder and leave it on, with Claude Code 2.1.302 or later. In a git repository: `claude remote-control --name "<name>-server" --spawn=<worktree or same-dir>`; in any other folder, without `--spawn`. On a server, run it in a terminal that survives the end of the SSH session;
+   - for the tasks that run on a machine, start the server in the folder and leave it on, with Claude Code 2.1.302 or later. In a git repository: `claude remote-control --name "<organization>-<product>-server" --spawn=<worktree or same-dir>`; in any other folder, without `--spawn`. On a server, run it in a terminal that survives the end of the SSH session;
    - with that server on, approve the folder under **Project settings > Environment**;
    - add to the Claude account the skills that cloud threads use, and connect the connectors.
 3. **The first request**, in a code block: one real job from the interview, saying what done looks like and asking which threads will open and where each one runs.
