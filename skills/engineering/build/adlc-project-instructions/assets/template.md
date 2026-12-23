@@ -2,7 +2,7 @@
 - Produto: <o que faz e para quem, em uma frase>
 - Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
-- Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o logbook do projeto.
+- Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o Logbook (registro datado do que foi feito e de onde parou).
 - Onde roda: as etapas, por Remote Control, na pasta aprovada em Ambiente, porque dependem do plan.md e das skills da máquina. Dúvida ou pesquisa que não precise da máquina, na nuvem.
 - Restrições: <o que não fazer neste projeto e por quê, ou "nenhuma">
 

@@ -4,7 +4,7 @@ description: "Write the project instructions of a claude.ai project whose reposi
 argument-hint: "[path of another repository of the same product]"
 disable-model-invocation: true
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   reference: "Ben AI, 'Claude Projects Setup Pack': https://benai.notion.site/Claude-Projects-Setup-Pack-4331124570fe81139b89d91e59559ed0"
 ---
 
