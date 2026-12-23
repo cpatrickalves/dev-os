@@ -1,4 +1,4 @@
-# Software Factory
+# Factory
 
 Documentação do meu fluxo de desenvolvimento de software com agentes, o ADLC (Agentic Development Life Cycle). O objetivo de médio prazo é uma fábrica de software agêntica: uma issue entra, um PR revisado sai, e a pessoa decide só o que não pode ser delegado.
 
@@ -35,4 +35,4 @@ Esta lista é o ponto de partida para automatizar o que falta:
 
 - A fonte do fluxo é este repositório. O bloco do Notion de onde ele veio, ["Versão 3.0 (10/2026)" na página AI SDLC](https://app.notion.com/p/cpatrickalves/AI-SDLC-38a589e3b25081878111fd8219e20824#3f0589e3b25080daa78fe8b9860d9778), fica como cópia para leitura: ao mudar o fluxo aqui, replique a mudança nesse bloco.
 - Ao mudar uma skill ou um workflow citado em `development-flow.md`, atualize o documento no mesmo commit. A tabela "Versões conferidas" diz contra qual versão cada trecho foi escrito.
-- Uma skill ou um plugin que entra no fluxo precisa estar no Dev-OS: copiado em `skills/` ou `plugins/`, ou declarado em `external-skills.yaml`, `external-plugins.yaml`, `external-mods.yaml` ou `external-mcps.yaml`. A seção "Inventário" do documento lista o que ainda falta.
+- Uma skill ou um plugin que entra no fluxo precisa estar no Dev-OS: copiado em `skills/` ou `plugins/`, ou declarado em `external-skills.yaml`, `external-plugins.yaml`, `external-mods.yaml` ou `external-mcps.yaml`. A exceção é a `logbook`, que fica no repositório `second-brain`. A seção "Inventário" do documento lista o que ainda falta.

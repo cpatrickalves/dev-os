@@ -386,7 +386,6 @@ Onde está cada skill, workflow e plugin que o fluxo usa.
 | `grill-with-ui` | skill de terceiros, copiada | `skills/productivity/grill-with-ui/` |
 | `improve-tech-writing` | skill | `skills/productivity/improve-tech-writing/` |
 | `docs-generator` | skill | `skills/engineering/documentation/docs-generator/` |
-| `logbook` | skill | `skills/claude-code/logbook/` |
 | `matt-code-review` | skill de terceiros, copiada | `skills/engineering/code-review/matt-code-review/` |
 | `coupling-analysis` | skill de terceiros, copiada | `skills/engineering/architecture/coupling-analysis/` |
 | `adlc-implement`, `adlc-code-review` | workflows | `workflows/` |
@@ -401,9 +400,11 @@ Onde está cada skill, workflow e plugin que o fluxo usa.
 
 `/init` e `/code-review` vêm com o Claude Code.
 
+A skill `logbook` fica no repositório `second-brain`, em `skills/logbook/`, e o `install.sh` de lá a instala.
+
 O plugin `linear` não é citado pelo nome no fluxo. A `/adlc-plan` e o workflow descobrem o tracker pelas ferramentas MCP disponíveis, e é esse plugin que as fornece para o Linear.
 
-Todo item citado no fluxo está copiado no Dev-OS ou declarado em um catálogo. A lista do que o fluxo principal exige numa máquina fica em `scripts/check-flow.sh`, dentro da `adlc-setup`: ao acrescentar ou tirar um item do fluxo, atualize esse script.
+Fora a `logbook`, todo item citado no fluxo está copiado no Dev-OS ou declarado em um catálogo. A lista do que o fluxo principal exige numa máquina fica em `scripts/check-flow.sh`, dentro da `adlc-setup`: ao acrescentar ou tirar um item do fluxo, atualize esse script.
 
 ### Estado desta máquina em 2026-12-06
 
@@ -432,12 +433,11 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `adlc-plan` | 3.2.0 |
 | `tlc-plan-view` | 1.4.0 |
 | `grill-with-ui` | 1.4.0 |
-| `adlc-setup` | 2.0.4 |
-| `adlc-project-instructions` | 1.0.0 |
+| `adlc-setup` | 2.1.0 |
+| `adlc-project-instructions` | 1.0.1 |
 | `adlc-setup-agent-docs` | 1.1.0 |
 | `adlc-retro` | 1.1.0 |
 | `docs-generator` | 1.0.0 |
-| `logbook` | 1.2.0 |
 | `matt-code-review` | 1.2.0 |
 | `adlc-implement` | 4.0.0 |
 | `adlc-code-review` | 3.2.1 |

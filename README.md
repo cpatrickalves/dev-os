@@ -20,7 +20,6 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 |-------|-------------|
 | `/end-session` **global** | Generate a session log with summary, changes, and next steps |
 | `/handover` | Save a structured context dump to continue in a fresh session |
-| `/logbook` **global** | Update the daily PT-BR work logbook at `.claude/logbook.md` |
 | `napkin-runbook` **global** | Read and curate the repo's runbook of reusable rules (`.claude/napkin.md`) |
 | `/skill-audit` | Audit a skill to test, benchmark, optimize, or remove it |
 | `/skill-optimize-description` | Optimize a skill's description to improve triggering accuracy |
@@ -55,7 +54,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `tlc-plan-view` **global** | Turn a `tlc-spec-lean` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 | `tlc-spec-lean` **global** | Plan a feature with a human, after a fresh sub-agent tried to break the plan; build it one committed slice at a time; then have a fresh sub-agent review it and make one fix pass (Tech Leads Club's skill, unchanged) |
 | `adlc-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `adlc-implement`; records in the logbook where the work stands |
-| `/adlc-project-instructions` **global** | Write the project instructions of a claude.ai project whose repository follows the ADLC flow, filled from the repo, the tracker and Notion ([guide](software-factory/claude-project-setup.md)) |
+| `/adlc-project-instructions` **global** | Write the project instructions of a claude.ai project whose repository follows the ADLC flow, filled from the repo, the tracker and Notion ([guide](factory/claude-project-setup.md)) |
 
 #### `engineering/code-review/` — reviewing code and PRs
 
@@ -226,7 +225,7 @@ dev-os/
 ├── scripts/               # Import/install helper scripts + check.sh
 ├── .githooks/             # pre-commit: runs scripts/check.sh
 ├── docs/                  # Reference notes (LangGraph practices)
-├── software-factory/      # My development flow, step by step, see software-factory/README.md
+├── factory/               # My development flow, step by step, see factory/README.md
 ├── external-plugins.yaml  # External plugins to install
 ├── external-mods.yaml     # Claude Code mods to install or uninstall
 ├── external-skills.yaml   # External skill packages to install

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `software-factory/claude-project-setup.md`: how to run the ADLC flow in
+- `factory/claude-project-setup.md`: how to run the ADLC flow in
   claude.ai project threads over Remote Control: machine and server setup,
   naming, project instructions, and what to ask at each step.
 
@@ -65,7 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   covers `sync-third-party-skills.sh`: the frontmatter writer, the `SKILL.md`
   merge and the list of files that name a skill.
 
-- `software-factory/`: my development flow, step by step (setup, project
+- `factory/`: my development flow, step by step (setup, project
   planning, task planning, the run of `tlc-spec-lean-workflow`, retro and the
   periodic reviews), with the skill, workflow or plugin behind each step and
   an inventory of where each one lives in Dev-OS. It replaces the Notion
@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `codenavi` and `legacy-migration-planner` in `tlc-skills`,
   `improve-codebase-architecture` in `mattpocock-skills`, and the new entry
   `bm-skills` (`bm-prd-creator`). `external-plugins.yaml`: `linear`. All are
-  cited by the flow in `software-factory/`.
+  cited by the flow in `factory/`.
 
 - `scripts/build-plugin.sh`: builds the claude.ai plugin of
   `knowledge-distiller` from its `SKILL.md`, as
@@ -225,6 +225,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the manual rendered inside the application.
 
 ### Changed
+
+- `software-factory/` is now `factory/`. `/adlc-project-instructions` 1.0.1
+  points to the new path.
+
+- `/adlc-setup` 2.1.0: `check-flow.sh` reports `logbook` as a skill of the
+  `second-brain` repository, for the user to install from there, instead of
+  putting it in the `import-skills.sh` command.
 
 - `adlc-retro` 1.1.0 loses `disable-model-invocation`, so a claude.ai project
   thread can run it at the end of the implementation. Its description limits
@@ -637,6 +644,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `claude-code-review` and `claude-security-review`.
 
 ### Removed
+
+- Skill `logbook`: the `second-brain` repository holds the one in use. A copy
+  that `import-skills.sh` installed in `~/.claude/skills/logbook` stays there,
+  and `update-all.sh` no longer updates it: delete it before installing the
+  other one.
 
 - `dev-flow` workflow: no longer used; `tlc-spec-lean-workflow` (2.0.2) no
   longer points to it for plans that did not come from `tlc-spec-lean`.

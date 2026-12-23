@@ -4,7 +4,7 @@ description: Prepare a project for the ADLC (Agentic Development Life Cycle) flo
 argument-hint: "[optional: audit | install | agents | python | typescript | hooks | ci | standards]"
 disable-model-invocation: true
 metadata:
-  version: "2.0.4"
+  version: "2.1.0"
   reference: "Matt Pocock, 'Fixing the PR Bottleneck' (AI Engineer Paris 2025): https://ai.engineer/talks/LlgiOCmFG_w-youtube-40c0a903db79223717ca"
 ---
 
@@ -45,7 +45,7 @@ Run the bundled detector (read-only) and read its report:
 bash <skill base directory>/scripts/check-flow.sh <project root>
 ```
 
-It lists the skills, workflows, plugins, MCP servers and CLIs the flow uses, each as *ok*, *outdated* or *missing*, and ends with the commands that install the rest from the Dev-OS clone in `~/dev-os`. Run those commands as printed; each is idempotent. A missing CLI is the user's to install: name it and what stops working without it. With `audit`, show the report and install nothing.
+It lists the skills, workflows, plugins, MCP servers and CLIs the flow uses, each as *ok*, *outdated* or *missing*, and ends with the commands that install the rest from the Dev-OS clone in `~/dev-os`. Run those commands as printed; each is idempotent. A missing CLI, or a missing skill that comes from another repository (`logbook`, from `second-brain`), is the user's to install: name it and what stops working without it. With `audit`, show the report and install nothing.
 
 Two things the detector cannot see:
 

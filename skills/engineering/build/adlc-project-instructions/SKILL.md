@@ -4,7 +4,7 @@ description: "Write the project instructions of a claude.ai project whose reposi
 argument-hint: "[path of another repository of the same product]"
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   reference: "Ben AI, 'Claude Projects Setup Pack': https://benai.notion.site/Claude-Projects-Setup-Pack-4331124570fe81139b89d91e59559ed0"
 ---
 
@@ -55,7 +55,7 @@ In a cloud session this machine is not that one: say so and put the three items 
 ## 4. Hand over
 
 1. **The instructions**, in one code block, with no `<field>` left in the first block and under 16,000 characters (the limit of the setting). The one exception to copying as it is: a project with no Notion page loses that line, and the memory block names the place where it keeps decisions.
-2. **The checklist**, only with what is still to do: install or connect what step 3 missed, start the Remote Control server in the folder, approve the folder under **Project settings > Environment**. The commands are in `~/dev-os/software-factory/claude-project-setup.md`.
+2. **The checklist**, only with what is still to do: install or connect what step 3 missed, start the Remote Control server in the folder, approve the folder under **Project settings > Environment**. The commands are in `~/dev-os/factory/claude-project-setup.md`.
 3. **How to save**: paste into **Project settings > General > Project instructions**, or send the text in the project conversation asking to update the instructions. New instructions reach new threads only.
 
 Close with one line per field naming its source, so the user can check it, and ask what to change.

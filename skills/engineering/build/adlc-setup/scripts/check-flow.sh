@@ -13,11 +13,14 @@ CLAUDE_HOME="${CLAUDE_HOME:-$HOME/.claude}"
 
 # Skills copied from Dev-OS (import-skills.sh).
 DEVOS_SKILLS=(adlc-setup adlc-setup-agent-docs adlc-plan adlc-retro tlc-spec-lean tlc-plan-view
-  grill-with-ui docs-generator logbook matt-code-review pr-description show-me)
+  grill-with-ui docs-generator matt-code-review pr-description show-me)
 # Skills installed from a package of external-skills.yaml: "<skill>:<catalog entry>".
 EXTERNAL_SKILLS=(grilling:mattpocock-skills domain-modeling:mattpocock-skills
   grill-with-docs:mattpocock-skills writing-for-agents:mattpocock-skills
   the-fool:tlc-skills the-judge:tlc-skills)
+# Skills kept in another repository, installed by its own script: "<skill>:<repository>".
+# This script only reports them.
+OTHER_SKILLS=(logbook:second-brain)
 WORKFLOWS=(adlc-implement adlc-code-review)
 # Plugins of external-plugins.yaml: "<name>:<marketplace>".
 PLUGINS=(thermos:dev-os claude-md-management:claude-plugins-official)
@@ -28,7 +31,7 @@ CLIS=("git|everything" "gh|PRs and issues on GitHub" "node|npx, grill-with-ui"
   "npx|install-external-skills.sh" "python3|validate_plan.py of tlc-spec-lean"
   "make|make check, the gate" "claude|plugins and MCP servers")
 
-missing_devos=() ; missing_packages=() ; missing_workflows=() ; missing_plugins=() ; missing_mcps=() ; missing_clis=()
+missing_devos=() ; missing_packages=() ; missing_workflows=() ; missing_plugins=() ; missing_mcps=() ; missing_clis=() ; missing_other=()
 
 row() { printf '| %s | %s | %s |\n' "$1" "$2" "$3"; }
 
@@ -79,6 +82,19 @@ for e in "${EXTERNAL_SKILLS[@]}"; do
   else
     row "$s" "missing" "$pkg"
     case " ${missing_packages[*]:-} " in *" $pkg "*) ;; *) missing_packages+=("$pkg") ;; esac
+  fi
+done
+echo
+echo "## Skills from other repositories"
+echo
+echo "| Skill | State | Repository |"
+echo "|---|---|---|"
+for e in "${OTHER_SKILLS[@]}"; do
+  s="${e%%:*}"; repo="${e##*:}"
+  if installed_skill "$s" >/dev/null; then
+    row "$s" "ok" "$repo"
+  else
+    row "$s" "missing" "$repo"; missing_other+=("$s (from $repo)")
   fi
 done
 echo
@@ -158,6 +174,10 @@ if [ ${#missing_mcps[@]} -gt 0 ]; then any=1
   echo "$DEV_OS/scripts/install-mcps.sh --only $(join "${missing_mcps[@]}")"; fi
 [ "$any" -eq 0 ] && echo "# nothing to install"
 echo '```'
+if [ ${#missing_other[@]} -gt 0 ]; then
+  echo
+  echo "Skills to install from their own repository: ${missing_other[*]}."
+fi
 if [ ${#missing_clis[@]} -gt 0 ]; then
   echo
   echo "CLIs to install by hand: ${missing_clis[*]}."
