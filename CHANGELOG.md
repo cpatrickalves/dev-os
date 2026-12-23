@@ -676,6 +676,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `scripts/check.sh`: the script tests run without the git variables a hook
+  exports. In a commit made from a worktree, a test that builds a repository
+  wrote its files over the index of that commit, which removed almost every
+  file of Dev-OS, and set `core.bare = true` in the clone.
+
 - `audit_manual.mjs` (`create-update-user-manual` 1.2.0) let an image file
   pass when it sat outside `img/NN/`, in `img/` or in the root of the
   manual: it only listed the chapter folders. It now walks the whole manual

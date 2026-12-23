@@ -135,15 +135,21 @@ check_shell() {
 # -----------------------------------------------------------------------------
 # Script tests: scripts/tests/<script>.test.sh sources the script and tests
 # its functions, or runs a skill's script on files it builds; a failing case
-# prints itself and the file exits non-zero
+# prints itself and the file exits non-zero.
+#
+# In a hook, git exports GIT_DIR and GIT_INDEX_FILE, which outrank `git -C`: a
+# test that builds a repository in a temp dir would write its files into the
+# index of the commit in progress. The tests run without those variables.
 # -----------------------------------------------------------------------------
 
 check_script_tests() {
     print_status "Script tests"
-    local file
+    local file git_vars
+    git_vars=$(git rev-parse --local-env-vars)
     for file in "$BASE_DIR"/scripts/tests/*.test.sh; do
         [ -f "$file" ] || continue
-        bash "$file" || fail "${file#"$BASE_DIR"/} failed"
+        # shellcheck disable=SC2086
+        (unset $git_vars; exec bash "$file") || fail "${file#"$BASE_DIR"/} failed"
     done
 }
 
