@@ -19,10 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `assets/template.md`, from the repo, the tracker and Notion, and asks only
   what is missing.
 
-- `/simple-project-instructions` 1.0.0 (`skills/productivity/`, global):
+- `/simple-project-instructions` 1.1.0 (`skills/productivity/`, global):
   interviews the user, in 7 questions at most, and writes the project
   instructions, a setup checklist and the first request of a claude.ai project
-  that does not follow the ADLC flow, with or without a repository.
+  that does not follow the ADLC flow, with or without a repository. It covers
+  threads in the cloud and on a machine with a Remote Control server, and picks
+  the server's `worktree` or `same-dir` mode.
 
 - `hccs <org>-<product>` in `herdr/hccr.zsh`: starts a Remote Control server
   (`claude remote-control --name <org>-<product>-server --spawn=same-dir`) for
