@@ -122,7 +122,7 @@ A página no Notion só é lida se a thread tiver acesso ao Notion, por um conec
 # Dados do projeto
 - Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
-- Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões e o logbook do projeto: consulte antes de refinar ou planejar.
+- Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o logbook do projeto: consulte antes de refinar ou planejar.
 - Onde roda: Remote Control, na pasta aprovada em Ambiente
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
@@ -165,13 +165,13 @@ Peça uma etapa por vez, na conversa do projeto:
 | --- | --- | --- | --- |
 | Planejar | "Planeje a DEV-123" | `plan.md` e o comando do `adlc-implement` | Responder às perguntas e aprovar o plano, na thread |
 | Implementar | "Implemente a DEV-123" | PR com o resultado do gate e as pendências | Resolver as pendências e fazer o merge |
-| Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done e logbook atualizado | Nada |
+| Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done, logbook atualizado e as decisões e os aprendizados candidatos à página no Notion | Escolher quais entram na página |
 | Retrospectiva | "Rode a retro da DEV-123" | Propostas de melhoria no ambiente do agente, da mais grave para a menos grave | Escolher as que serão aplicadas |
 
 - **Acompanhar:** no **Overview**, olhe os grupos **Waiting on you** e **Ready for review**. Para um resumo, pergunte "o que precisa de mim?" na conversa.
 - **Responder a uma permissão:** responda dentro da thread. Uma resposta na conversa do projeto não a libera.
 - **Paralelo:** comece com duas ou três threads. A revisão é minha, e cada thread consome o limite do plano.
-- **Decisões que valem para as próximas threads:** as de código vão para o `AGENTS.md` ou um ADR, e as do projeto, para a seção Decisões da página no Notion. A memória do projeto do Claude serve à conversa e às threads na nuvem. A memória automática do Claude Code é outra: fica na máquina.
+- **Decisões que valem para as próximas threads:** as de código vão para o `AGENTS.md` ou um ADR, e as do projeto, para a seção Decisões da página no Notion. No encerramento da issue, a `logbook` do Notion mostra as que limitam outra issue, mudam o combinado com o cliente, substituem uma anterior ou são difíceis de desfazer, junto com até três aprendizados, e grava só o que eu escolher. As demais ficam na entrada do dia. A memória do projeto do Claude serve à conversa e às threads na nuvem. A memória automática do Claude Code é outra: fica na máquina.
 
 ### O que fica fora das threads
 
