@@ -120,6 +120,7 @@ A página no Notion só é lida se a thread tiver acesso ao Notion, por um conec
 
 ```markdown
 # Dados do projeto
+- Produto: <o que faz e para quem, em uma frase>
 - Repositórios: <URL de cada um>
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
 - Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o logbook do projeto: consulte antes de refinar ou planejar.
