@@ -378,6 +378,7 @@ Onde está cada skill, workflow e plugin que o fluxo usa.
 | `adlc-plan` | skill | `skills/engineering/build/adlc-plan/` |
 | `tlc-plan-view` | skill | `skills/engineering/build/tlc-plan-view/` |
 | `adlc-setup` | skill | `skills/engineering/build/adlc-setup/` |
+| `adlc-project-instructions` | skill | `skills/engineering/build/adlc-project-instructions/` |
 | `adlc-setup-agent-docs` | skill de terceiros, copiada | `skills/engineering/build/adlc-setup-agent-docs/` |
 | `adlc-retro` | skill de terceiros, copiada | `skills/engineering/code-review/adlc-retro/` |
 | `pr-description` | skill | `skills/engineering/code-review/pr-description/` |
@@ -432,6 +433,7 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `tlc-plan-view` | 1.4.0 |
 | `grill-with-ui` | 1.4.0 |
 | `adlc-setup` | 2.0.4 |
+| `adlc-project-instructions` | 1.0.0 |
 | `adlc-setup-agent-docs` | 1.1.0 |
 | `adlc-retro` | 1.1.0 |
 | `docs-generator` | 1.0.0 |
