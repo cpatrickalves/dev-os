@@ -114,8 +114,6 @@ Na mesma tela, **Ambiente de nuvem** e **Repositórios em cada thread** valem s�
 
 Entra aqui só o que não está no `AGENTS.md`, que a thread já lê. Mudanças nas instruções valem para threads novas.
 
-Uma correção que vale para as próximas threads vai para estas instruções ou para o `AGENTS.md`. O Claude tende a guardá-la na memória do projeto, que a thread por Remote Control não carrega. Revise o texto depois das primeiras três a cinco issues e sempre que o projeto mudar de fase.
-
 A linha **Onde roda** continua necessária mesmo com a pasta aprovada: a aprovação diz o que o Claude pode usar, e não que ele deve usar. Sem a linha, a thread pode abrir na nuvem ou só editar os arquivos da pasta, sem as skills da máquina. Se o projeto usa mais de uma pasta, acrescente o caminho de cada uma e para que serve.
 
 A página no Notion só é lida se a thread tiver acesso ao Notion, por um conector ou servidor MCP. Confira isso na máquina antes do primeiro planejamento.
@@ -130,8 +128,8 @@ A página no Notion só é lida se a thread tiver acesso ao Notion, por um conec
 - Restrições: <o que não fazer neste projeto, ou "nenhuma">
 
 # Etapas
-Cada etapa começa quando eu peço. Se faltar algo de que ela precisa (comando, acesso, conector ou arquivo), pare e diga exatamente o que falta, em vez de supor ou improvisar.
-Se a etapa teve atrito (contorno, repetição ou bloqueio) ou eu corrigi o seu trabalho, diga na entrega o que teria evitado isso e ofereça a correção da causa no lugar dela: AGENTS.md (repositório), estas instruções (projeto) ou dev-os (skills e workflows).
+Cada etapa começa quando eu peço. Se um comando não estiver disponível, pare e me diga qual.
+Se a etapa teve atrito (contorno, repetição ou bloqueio), diga na entrega o que o teria evitado e ofereça a correção da causa.
 
 1. Refinar: /grilling com /domain-modeling (issue vaga) ou /tlc-discover (issue sem forma).
    Pronto quando não restar decisão em aberto. Entregue o caminho do design doc, se houver, para o pedido do planejamento.
@@ -140,9 +138,9 @@ Se a etapa teve atrito (contorno, repetição ou bloqueio) ou eu corrigi o seu t
 3. Implementar: confira que a pasta está na branch base atualizada ou na branch desta issue; em outra branch, pare e me avise. Depois rode, sem alterar, o comando que a /adlc-plan entregou.
    Quando o resultado trouxer `next`, faça as chamadas dele nesta mesma thread. Pronto quando um resultado vier sem `next`: entregue o link do PR, o resultado do gate e cada item de `user_actions`.
 4. Encerrar, depois do meu merge: /post-merge-cleanup e /logbook.
-   Pronto quando a issue estiver concluída no tracker, o logbook estiver gravado e eu souber quais branches ficaram e por quê.
-5. Retrospectiva: /adlc-retro.
-   Pronto quando cada proposta que eu escolher estiver aplicada. A que muda uma skill ou um workflow do fluxo sai como texto pronto, para eu levar ao projeto do dev-os, que é a fonte deles.
+   Pronto quando a issue estiver concluída no tracker e eu souber quais branches ficaram e por quê.
+5. Retrospectiva: /adlc-retro. Aplique as propostas que eu escolher.
+   Proposta para uma skill ou um workflow do fluxo: entregue o texto pronto para eu levar ao projeto do dev-os, que é a fonte deles.
 
 Projeto ou design doc novo, antes da etapa 1: /tlc-discover, /grill-with-ui e /tlc-tickets.
 
