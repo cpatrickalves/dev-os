@@ -433,7 +433,7 @@ Fora do bloco, a página mantém os nomes antigos de propósito: nas versões an
 | `tlc-plan-view` | 1.4.0 |
 | `grill-with-ui` | 1.4.0 |
 | `adlc-setup` | 2.0.4 |
-| `adlc-project-instructions` | 1.0.0 |
+| `adlc-project-instructions` | 1.1.0 |
 | `adlc-setup-agent-docs` | 1.1.0 |
 | `adlc-retro` | 1.1.0 |
 | `docs-generator` | 1.0.0 |

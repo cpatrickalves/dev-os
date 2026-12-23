@@ -13,11 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   claude.ai project threads over Remote Control: machine and server setup,
   naming, project instructions, and what to ask at each step.
 
-- `/adlc-project-instructions` 1.0.0 (`skills/engineering/build/`, global):
+- `/adlc-project-instructions` 1.1.0 (`skills/engineering/build/`, global):
   writes the project instructions of a claude.ai project whose repository
   follows the ADLC flow. It fills the template, now in the skill's
   `assets/template.md`, from the repo, the tracker and Notion, and asks only
-  what is missing.
+  what is missing. The template runs refining, planning and implementing in
+  one thread each; closing and the retrospective (3b and 3c) stay in the
+  implementation thread.
 
 - `/simple-project-instructions` 1.1.0 (`skills/productivity/`, global):
   interviews the user, in 7 questions at most, and writes the project
