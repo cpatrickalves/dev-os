@@ -14,8 +14,10 @@ Como rodar o [fluxo de desenvolvimento](development-flow.md) em threads do Claud
 
 ```mermaid
 flowchart LR
-    P[Conversa do projeto] --> T1[Thread: planejar]
+    P[Conversa do projeto] --> T0[Thread: refinar]
+    P --> T1[Thread: planejar]
     P --> T2[Thread: implementar]
+    T0 --> S
     T1 --> S["Servidor de Remote Control<br/>na pasta do repositório"]
     T2 --> S
     S --> R["Repositório, plan.md,<br/>skills e workflows da máquina"]
@@ -25,7 +27,7 @@ flowchart LR
 | --- | --- |
 | Projeto do Claude | Um por produto. Se o produto tem vários repositórios, todos ficam no mesmo projeto |
 | Servidor de Remote Control | Um por pasta de repositório. Atende várias threads |
-| Thread | Duas por issue: uma para refinar e planejar, outra para implementar, encerrar e fazer a retrospectiva |
+| Thread | Uma para refinar, uma para planejar e uma para implementar. Encerrar e fazer a retrospectiva continuam na thread de implementar. Uma issue que já está clara começa no planejamento |
 | Linear ou Plane | Continua sendo a fonte das tarefas. O Claude Projects só executa |
 
 ### Nomes
@@ -128,6 +130,7 @@ Peça uma etapa por vez, na conversa do projeto:
 
 | Etapa | O que pedir | O que volta | O que depende de mim |
 | --- | --- | --- | --- |
+| Refinar, se a issue estiver vaga | "Refine a DEV-123" | Design doc ou lista de decisões | Responder às perguntas, na thread |
 | Planejar | "Planeje a DEV-123" | `plan.md` e o comando do `adlc-implement` | Responder às perguntas e aprovar o plano, na thread |
 | Implementar | "Implemente a DEV-123" | PR com o resultado do gate e as pendências | Resolver as pendências e fazer o merge |
 | Encerrar | "Fiz o merge da DEV-123, pode encerrar" | Branches removidas, issue em Done, logbook e decisões atualizados no Notion, e até três aprendizados propostos | Escolher os aprendizados que entram na página |
