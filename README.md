@@ -55,6 +55,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `tlc-plan-view` **global** | Turn a `tlc-spec-lean` plan.md into one review page: literals untouched, plain-language explanations, diagrams and a copy-feedback button |
 | `tlc-spec-lean` **global** | Plan a feature with a human, after a fresh sub-agent tried to break the plan; build it one committed slice at a time; then have a fresh sub-agent review it and make one fix pass (Tech Leads Club's skill, unchanged) |
 | `adlc-plan` **global** | Plan an issue with `tlc-spec-lean` (the issue, its comments and linked issues), offer a grill of the plan, stop at the approval and hand over the command that starts `adlc-implement`; records in the logbook where the work stands |
+| `/adlc-project-instructions` **global** | Write the project instructions of a claude.ai project whose repository follows the ADLC flow, filled from the repo, the tracker and Notion ([guide](software-factory/claude-project-setup.md)) |
 
 #### `engineering/code-review/` — reviewing code and PRs
 
@@ -110,6 +111,7 @@ Legend: `/name` = invoked only as a slash command (`disable-model-invocation: tr
 | `improve-tech-writing` | Apply clear technical writing patterns in PT-BR |
 | `macos-cleaner` | Analyze and reclaim macOS disk space |
 | `/mermaid-diagram-generator` | Generate interactive HTML diagrams with Mermaid.js |
+| `/simple-project-instructions` **global** | Interview the user and write the project instructions and setup checklist of a claude.ai project that does not follow the ADLC flow (studying, research, documents, recurring work, a repository without ADLC) |
 | `sop-creator` | Create runbooks, playbooks, and technical documentation |
 | `unslop` **global** | Cut AI tells from writing and restore human voice |
 | `workflow-visualizer` | Map a system or workflow as an interactive HTML diagram |

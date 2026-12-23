@@ -9,7 +9,7 @@ Esta pasta descreve o fluxo como ele roda hoje. As skills, os workflows e os plu
 | Documento | Conteúdo |
 | --- | --- |
 | [development-flow.md](development-flow.md) | O fluxo completo: setup, planejamento do projeto, planejamento da tarefa, execução, retrospectiva e revisões periódicas. Traz também o inventário de skills, plugins e servidores MCP, e o que falta sincronizar com o Notion. |
-| [claude-project-setup.md](claude-project-setup.md) | Como rodar o fluxo em threads do Claude Projects: preparar a máquina, ligar o servidor de Remote Control, configurar o projeto com as instruções prontas para colar e o que pedir em cada etapa. |
+| [claude-project-setup.md](claude-project-setup.md) | Como rodar o fluxo em threads do Claude Projects: preparar a máquina, ligar o servidor de Remote Control, configurar o projeto com as instruções que a `/adlc-project-instructions` escreve e o que pedir em cada etapa. |
 
 ## Estado atual
 
