@@ -1,0 +1,23 @@
+{
+  "skill_name": "docs-generator",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Acabei de clonar o repo do chatcontas-api e não tem quase nenhuma doc. Gera a documentação inicial do projeto pra mim. O projeto é um backend FastAPI com LangGraph que roda no TCE-PA.",
+      "expected_output": "Should analyze the codebase, detect standard tier (Dockerfile + docker-compose), and generate: updated README.md, AGENTS.md (with verified commands as bash blocks, ≤200 lines), docs/getting-started.md (onboarding only — Prerequisites, Setup, Verify It Works, Running Tests, Common Issues; no operational content), docs/architecture.md (with brief Key Decisions section linking to docs/adr/), docs/adr/template.md following MADR 4.0 (YAML front matter with status/date, Context and Problem Statement, Considered Options, Decision Outcome, Consequences), CONTRIBUTING.md, docs/guides/deployment.md (release process only: Environments, Deploy Process, Pre-deploy Checklist, Rollback — since this is Docker-based, examples should reference docker compose), docs/guides/configuration.md, docs/guides/troubleshooting.md (diagnostic — dev/setup problems), docs/guides/runbook.md (operational/incident response: Health Check, Logs, Common Incidents with prescriptive remediation, link to deployment.md#rollback, optional Escalation), docs/reference/. Operational content must live in docs/guides/runbook.md, not in getting-started.md or deployment.md. If the project serves OpenAPI/Swagger, docs/reference/api.md should be a stub linking to the generated docs, not a duplicated endpoint list. All content should be based on actual project files (pyproject.toml, Makefile, .env.example, Dockerfile).",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Roda uma auditoria na documentação do meu projeto pra ver o que tá faltando. O projeto tá em /path/to/project.",
+      "expected_output": "Should run the docs_audit.py script against the project, present the gap analysis report showing score, missing files, stale files, and offer to generate the missing documents.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Preciso criar o AGENTS.md e o CLAUDE.md pro meu projeto TypeScript/React. O projeto usa Vite, React 19, Vike pra SSR, e TailwindCSS. Os comandos são npm run dev, npm test, npm run build.",
+      "expected_output": "Should generate AGENTS.md with the correct tech stack, commands, directory structure, and conventions for a Vite+React+Vike project. Should also generate CLAUDE.md with @import directives pointing to docs/ files. Both files should be under 200 lines and contain only information that AI agents need.",
+      "files": []
+    }
+  ]
+}

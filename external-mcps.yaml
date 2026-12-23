@@ -1,0 +1,23 @@
+# MCP servers added by scripts/install-mcps.sh through `claude mcp add`.
+#
+# Only remote servers (http or sse): a stdio server needs a command line, and
+# this catalog holds flat values only. No headers either: a key in a header is
+# a secret and does not belong in a versioned file. A server that needs a
+# sign-in is authenticated after the install with `claude mcp login <name>`.
+#
+# A server whose URL is already connected on the machine under another name
+# (a claude.ai connector or a plugin) is skipped, so its tools do not load twice.
+#
+# Fields:
+#   name         server name (unique), passed to `claude mcp add`
+#   description  shown in the picker
+#   transport    http | sse
+#   url          the server's URL
+#   scope        user | project | local
+
+mcps:
+  - name: context7
+    description: Current documentation and code examples for libraries and APIs
+    transport: http
+    url: https://mcp.context7.com/mcp
+    scope: user
