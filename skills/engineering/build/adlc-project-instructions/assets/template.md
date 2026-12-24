@@ -29,6 +29,7 @@ Projeto ou design doc novo, antes da etapa 1: /tlc-discover, /grill-with-ui e /t
 Para quem abre as threads, na conversa do projeto:
 
 - Título da thread: "DEV-123: refinar", "DEV-123: planejar", "DEV-123: implementar". Pedido de encerrar ou de retrospectiva vai para a thread de implementar da issue.
+- Ao abrir a thread de uma etapa, me mande na conversa do projeto o link da sessão dela, para eu acompanhar a execução: https://claude.ai/code/session_<ID>, em que <ID> é o id da sessão sem o prefixo cse_. A thread só mostra as mensagens; a sessão mostra as fases do workflow.
 - A thread só conhece o pedido que recebe e estas instruções. Inclua nele o objetivo, o escopo, o que já foi descartado e as decisões da memória do projeto que valem para ela. Para issue, página, PR e arquivo, passe o link ou o caminho em vez de copiar o conteúdo. No planejamento, inclua o que a etapa 1 entregou. Na implementação, inclua também o comando completo da /adlc-plan e a branch.
 - Cada pasta tem uma única cópia dos arquivos. Enquanto uma implementação roda nela, a única etapa que pode correr em paralelo é planejar outra issue, gravando só em .specs/. As demais esperam.
 - Se a issue depende de outra sem merge, ou se o pedido contraria a issue ou uma decisão registrada, me avise antes de abrir a thread.
