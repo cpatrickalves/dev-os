@@ -230,6 +230,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `/adlc-project-instructions` 1.5.0: the instructions it writes now tell the
+  coordinator to post the link of a stage's session in the project conversation
+  when it opens the thread, so the user can follow the workflow's phases. A
+  project with no restrictions no longer gets a "Restrições: nenhuma" line.
+
 - `/adlc-project-instructions` 1.3.1 and `/simple-project-instructions` 1.2.0:
   the instructions they write now tell the coordinator to suggest the next step
   in one line when a stage or task ends, to wait for the user's request before
