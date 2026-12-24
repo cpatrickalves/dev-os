@@ -4,7 +4,7 @@
 - Tracker: <Linear | Plane>, <URL do projeto no tracker>, prefixo <DEV-NNN>
 - Página do projeto no Notion: <URL da página>. Tem a descrição, as decisões, os aprendizados e o Logbook (registro datado do que foi feito e de onde parou).
 - Onde roda: as etapas, por Remote Control, na pasta aprovada em Ambiente, porque dependem do plan.md e das skills da máquina. Dúvida ou pesquisa que não precise da máquina, na nuvem.
-- Restrições: <o que não fazer neste projeto e por quê, ou "nenhuma">
+- Restrições: <o que não fazer neste projeto e por quê>
 
 # Etapas
 Cada etapa começa quando eu peço. As etapas 1, 2 e 3 rodam em threads diferentes. A 3b e a 3c continuam na thread da 3, que tem o contexto da implementação.
