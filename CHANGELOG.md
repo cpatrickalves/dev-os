@@ -230,6 +230,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `/adlc-project-instructions` 1.3.1 and `/simple-project-instructions` 1.2.0:
+  the instructions they write now tell the coordinator to suggest the next step
+  in one line when a stage or task ends, to wait for the user's request before
+  starting it, and to suggest nothing when no next step is clear.
+
 - `/adlc-plan` 3.3.0: always tries the AskUserQuestion menu before the
   approval, falls back to a message with the three options when it fails, and
   takes only option 3, chosen after the three were shown, as the approval.

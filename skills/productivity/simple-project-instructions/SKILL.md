@@ -4,7 +4,7 @@ description: "Interview the user and write the project instructions and setup ch
 argument-hint: "[what the project is for]"
 disable-model-invocation: true
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   reference: "Ben AI, 'Claude Projects Setup Pack': https://benai.notion.site/Claude-Projects-Setup-Pack-4331124570fe81139b89d91e59559ed0; Claude Code docs, 'Projects': https://code.claude.com/docs/en/claude-projects"
 ---
 
@@ -92,6 +92,9 @@ Se faltar algo de que a tarefa precisa (arquivo, acesso, conector ou skill), par
 - Na nuvem: <tarefas que só usam arquivos enviados, links e conectores>.
 - Na máquina <nome>, por Remote Control: <tarefas>, na pasta <caminho>, porque <motivo>.
 
+# Threads
+- Quando uma tarefa terminar, sugira a próxima na conversa do projeto, em uma linha, com o motivo, e espere meu pedido para começar. Se não houver um próximo passo claro, não sugira nada.
+
 # Memória do projeto
 - Guarde: <preferências e regras que valem para o projeto todo>, com o motivo.
 - Não guarde: <detalhes de uma tarefa só>. <Onde ficam os resultados e as decisões.>
@@ -100,7 +103,7 @@ Se faltar algo de que a tarefa precisa (arquivo, acesso, conector ou skill), par
 - <ação>, porque <motivo>.
 ```
 
-Add a `# Threads` block only for a rule the user wants fixed, such as how many threads run at once or whether to propose a thread before opening it. A softer preference about how the coordinator works can be said in the project conversation, which saves it to the memory.
+Copy the `# Threads` line as it is. Add another line to that block only for a rule the user wants fixed, such as how many threads run at once or whether to propose a thread before opening it. A softer preference about how the coordinator works can be said in the project conversation, which saves it to the memory.
 
 Example, for a research project:
 
@@ -119,6 +122,9 @@ Se faltar algo de que a tarefa precisa (arquivo, acesso, conector ou skill), par
 
 # Onde roda
 - Na nuvem: tudo.
+
+# Threads
+- Quando uma tarefa terminar, sugira a próxima na conversa do projeto, em uma linha, com o motivo, e espere meu pedido para começar. Se não houver um próximo passo claro, não sugira nada.
 
 # Memória do projeto
 - Guarde: critérios que eu mudar ou acrescentar, com o motivo.
