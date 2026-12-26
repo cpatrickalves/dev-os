@@ -1,6 +1,6 @@
 export const meta = {
   name: 'adlc-implement',
-  version: '4.1.0',
+  version: '4.2.0',
   description: 'Fluxo de desenvolvimento a partir de um plano aprovado na tlc-spec-lean: build fatia por fatia → revisão por um agente novo → uma passada de correção → PR → code review com o plano, num segundo run → correções → auditoria de docs → gate com os comandos do repositório → resumo do run comentado no PR → issue em In Review',
   whenToUse:
     'Quando existir um .specs/features/<feature>/plan.md aprovado na tlc-spec-lean 3.3.0 ou posterior (linhas **Approved** e **Break the plan:**), com o pedido original em captures/issue.md, onde a /adlc-plan o grava, para executar de ponta a ponta e revisar só o PR.  Uso: Workflow({name: "adlc-implement", args: "/path/.specs/features/<feature>/plan.md"}) ou args: {plan, issue?, base?, review_tier?}; review_tier: "full" força os 4 revisores no code review. O run para depois do PR e devolve em next as duas chamadas seguintes: o adlc-code-review e este workflow de novo, com o resultado do code review em args.code_review',
@@ -621,8 +621,7 @@ const handoff = (codeReviewArgs, detail) => {
         'Escreva cada valor por extenso na chamada, sem variável nem valor calculado: no modo automático, o Claude Code bloqueia uma chamada de Workflow montada de outro jeito. ' +
         '1. Rode a chamada de code_review_call como está. ' +
         '2. Com o resultado dela, rode a chamada de resume_call com resumeFromRunId igual ao runId deste run, quando a sessão é a mesma. ' +
-        'Em args.code_review, copie do resultado do adlc-code-review os campos final_review.markdown_path, final_review.html_path, final_review.summary, ' +
-        'consolidated_report, reviewers_evaluation e user_questions, no mesmo formato. ' +
+        'Em args.code_review, copie o campo code_review_args do resultado do adlc-code-review, como está. ' +
         'Se o adlc-code-review falhar ou for bloqueado, rode a chamada 2 mesmo assim, com code_review: {error: "<a mensagem do erro>"}: ' +
         'o segundo run comenta o resumo no PR e registra o logbook.',
       code_review_call: { name: 'adlc-code-review', args: codeReviewArgs },

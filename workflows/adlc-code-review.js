@@ -1,6 +1,6 @@
 export const meta = {
   name: 'adlc-code-review',
-  version: '3.2.1',
+  version: '3.3.0',
   description: 'Code review de um PR por um painel de revisores Opus do tamanho do diff (thermos + matt-code-review num diff pequeno; mais /code-review + the-judge nos demais), com a descrição e os comentários do PR, a issue do PR (e o plano da feature, se houver) como contexto, e consolidação dos relatórios',
   whenToUse:
     'Quando quiser revisar um PR existente sem implementar nada. A issue do PR e o tracker são descobertos sozinhos; para fixar a issue ou passar o plano: args: {pr, issue, plan}. Sem plan, o plano da feature é procurado em .specs/features/*/plan.md; passe plan com o path do plan.md para fixá-lo, ou plan: "none" para revisar sem plano. O painel sai das linhas de produção alteradas; tier: "full" força os 4 revisores e tier: "small", os 2; html: false dispensa a versão HTML do relatório. Uso: Workflow({name: "adlc-code-review", args: "<PR url ou número>"})',
@@ -159,7 +159,7 @@ const pr = await agent(
     'no Azure DevOps `az repos pr policy list --id <número> --org <org>` (as policies de build) e ' +
     '`az pipelines runs list --org <org> --project <projeto> --branch refs/pull/<número>/merge --top 5` ' +
     '(o commit do PR fica em triggerInfo."pr.sourceSha"). ' +
-    'Fique só com execuções do head_sha. Para cada job, registre o nome, o resultado (aprovado, falhou, em andamento, pulado) ' +
+    'Fique só com execuções do head_sha. Leia o estado uma vez e siga: o job que ainda roda entra como "em andamento". Para cada job, registre o nome, o resultado (aprovado, falhou, em andamento, pulado) ' +
     'e os comandos que ele roda, lidos na definição da pipeline no head (.github/workflows/, .gitlab-ci.yml, azure-pipelines.yml ou a do host). ' +
     'Resuma em ci_note. Sem CI, sem execução no head_sha ou com a CLI inacessível, retorne ci_path = "" e explique em ci_note. ' +
     '(8) Identifique a issue que originou o PR. ' +
@@ -274,8 +274,8 @@ const standardsContext = pr.standards_files.length
 
 // O estado da CI diz o que já foi checado mecanicamente nesse commit.
 const ciContext = pr.ci_path
-  ? `A CI já rodou no head: o resultado de cada job e os comandos que ele roda estão em "${pr.ci_path}" (${pr.ci_note}). ` +
-    'Não rode de novo um check que a CI aprovou nesse commit; um job que falhou é achado. '
+  ? `O estado da CI no head, lido antes da revisão: o resultado de cada job e os comandos que ele roda estão em "${pr.ci_path}" (${pr.ci_note}). ` +
+    'Não rode de novo um check que a CI aprovou ou que ainda está rodando nesse commit; um job que falhou é achado, e um job em andamento não é. '
   : `Sem estado da CI no head (${pr.ci_note}). `
 
 // Contexto comum a todos os revisores: a mesma issue, o mesmo plano, o mesmo commit, o mesmo diff, a mesma cópia.
@@ -391,7 +391,7 @@ const REVIEWERS = [
       `(2) no Step 1, rode o scan com \`python3 <diretório da skill>/scripts/scan_bypasses.py < "${pr.diff_path}"\`. ` +
       (pr.ci_path
         ? `Os checks do repo que a CI rodou nesse head estão em "${pr.ci_path}": use o resultado registrado, sem rodá-los de novo; ` +
-          'rode só os que a CI não cobre ou que não concluíram, '
+          'rode só os que a CI não cobre (o que ainda está em andamento na CI fica com ela), '
         : 'Rode os checks do repo, ') +
       'só se rodarem sem instalar dependências e sem atualizar snapshots. Esses checks e as reproduções do Step 4 escrevem arquivos: ' +
       `rode-os num worktree próprio (\`git worktree add --detach "${judgeWorktree}" ${pr.head_sha}\`), criado só quando houver o que rodar, ` +
@@ -1082,6 +1082,17 @@ return {
   pr: prRef,
   // Logo no começo: a notificação corta o fim de um resultado longo.
   user_questions: userQuestions,
+  // Os argumentos do segundo run do adlc-implement, antes dos campos longos.
+  code_review_args: {
+    final_review: {
+      markdown_path: finalReview?.markdown_path ?? '',
+      html_path: finalReview?.html_path ?? '',
+      summary: finalReview?.summary ?? '',
+    },
+    consolidated_report: consolidated.report_path,
+    reviewers_evaluation: evalReport?.report_path ?? null,
+    user_questions: userQuestions,
+  },
   pr_snapshot: {
     base_branch: pr.base_branch,
     head_branch: pr.head_branch,
